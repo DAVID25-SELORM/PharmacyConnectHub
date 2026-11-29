@@ -87,9 +87,9 @@ describe("buildSignupPayload", () => {
       role: "pharmacy",
       facility_kind: "hospital_clinic",
       owner_is_superintendent: true,
-      superintendent_name: null,
-      superintendent_phone: null,
-      superintendent_email: null,
+      superintendent_name: "Adwoa Owusu",
+      superintendent_phone: "+233201112223",
+      superintendent_email: "owner@pharmacy.com",
     });
   });
 });

@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   FileText,
+  PackageSearch,
   Package,
   ShieldCheck,
   Users2,
@@ -98,6 +100,29 @@ type InventoryRow = {
   active: boolean;
 };
 
+type ProductAnalyticsRow = {
+  segment: "fast_movers" | "catalogue_gaps";
+  product_id: string;
+  product_name: string;
+  generic_name: string | null;
+  brand_name: string | null;
+  category: string | null;
+  in_catalogue: boolean;
+  catalogue_active: boolean;
+  stock_remaining: number | null;
+  own_units_sold: number;
+  own_orders: number;
+  own_customers: number;
+  own_revenue_ghs: number;
+  platform_units_sold: number;
+  platform_orders: number;
+  platform_customers: number;
+  platform_wholesalers: number;
+  platform_revenue_ghs: number;
+  weekly_velocity: number;
+  last_sold_at: string | null;
+};
+
 type ExportRef = React.MutableRefObject<() => ReportExportPayload>;
 
 function WholesalerReportsPage() {
@@ -130,6 +155,7 @@ function WholesalerReportsPage() {
             <TabsTrigger value="sales">Sales</TabsTrigger>
             <TabsTrigger value="customers">Customers</TabsTrigger>
             <TabsTrigger value="products">Products</TabsTrigger>
+            <TabsTrigger value="product-analytics">Product analytics</TabsTrigger>
             <TabsTrigger value="inventory">Inventory</TabsTrigger>
           </TabsList>
 
@@ -144,6 +170,9 @@ function WholesalerReportsPage() {
           </TabsContent>
           <TabsContent value="products">
             <ProductsTab businessId={business.id} range={applied} exportRef={exportRef} />
+          </TabsContent>
+          <TabsContent value="product-analytics">
+            <ProductAnalyticsTab businessId={business.id} range={applied} exportRef={exportRef} />
           </TabsContent>
           <TabsContent value="inventory">
             <InventoryTab businessId={business.id} exportRef={exportRef} />
@@ -353,7 +382,16 @@ function SalesTab({
           onChange={(e) => setStatus(e.target.value)}
         >
           <option value="">All statuses</option>
-          {["pending", "accepted", "picking", "packed", "ready_for_dispatch", "dispatched", "delivered", "cancelled"].map((s) => (
+          {[
+            "pending",
+            "accepted",
+            "picking",
+            "packed",
+            "ready_for_dispatch",
+            "dispatched",
+            "delivered",
+            "cancelled",
+          ].map((s) => (
             <option key={s} value={s}>
               {s.replace(/_/g, " ")}
             </option>
@@ -587,6 +625,233 @@ function ProductsTab({
       onRetry={load}
       emptyMessage="No products sold in this range yet."
     />
+  );
+}
+
+function ProductAnalyticsTab({
+  businessId,
+  range,
+  exportRef,
+}: {
+  businessId: string;
+  range: ReportRangeState;
+  exportRef: ExportRef;
+}) {
+  const [segment, setSegment] = useState<"fast_movers" | "catalogue_gaps">("fast_movers");
+  const [rows, setRows] = useState<ProductAnalyticsRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const key = `${businessId}|${range.range}|${range.from}|${range.to}|${segment}`;
+
+  const load = () => {
+    setLoading(true);
+    setError(false);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    void (supabase as any)
+      .rpc("wholesaler_product_analytics", {
+        p_business_id: businessId,
+        ...rangeToRpcArgs(range),
+        p_segment: segment,
+        p_limit: 100,
+      })
+      .then(({ data, error: rpcError }: { data: ProductAnalyticsRow[]; error: unknown }) => {
+        if (rpcError) {
+          setError(true);
+          setLoading(false);
+          return;
+        }
+        setRows(data ?? []);
+        setLoading(false);
+      });
+  };
+
+  useEffect(load, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    exportRef.current = () => ({
+      filenamePrefix: `wholesaler-${segment}`,
+      headers:
+        segment === "fast_movers"
+          ? [
+              "Product",
+              "Units sold",
+              "Orders",
+              "Customers",
+              "Revenue GHS",
+              "Stock remaining",
+              "Weekly velocity",
+            ]
+          : [
+              "Product",
+              "Platform units sold",
+              "Platform orders",
+              "Platform customers",
+              "Wholesalers selling",
+              "Weekly velocity",
+            ],
+      rows: rows.map((r) =>
+        segment === "fast_movers"
+          ? [
+              r.product_name,
+              r.own_units_sold,
+              r.own_orders,
+              r.own_customers,
+              r.own_revenue_ghs,
+              r.stock_remaining ?? "",
+              r.weekly_velocity,
+            ]
+          : [
+              r.product_name,
+              r.platform_units_sold,
+              r.platform_orders,
+              r.platform_customers,
+              r.platform_wholesalers,
+              r.weekly_velocity,
+            ],
+      ),
+    });
+  }, [rows, segment, exportRef]);
+
+  const columns: ReportColumn<ProductAnalyticsRow>[] =
+    segment === "fast_movers"
+      ? [
+          { key: "name", header: "Product", render: (r) => r.product_name },
+          { key: "units", header: "Units sold", align: "right", render: (r) => r.own_units_sold },
+          {
+            key: "orders",
+            header: "Orders",
+            align: "right",
+            hideOnMobile: true,
+            render: (r) => r.own_orders,
+          },
+          {
+            key: "customers",
+            header: "Customers",
+            align: "right",
+            hideOnMobile: true,
+            render: (r) => r.own_customers,
+          },
+          {
+            key: "revenue",
+            header: "Revenue",
+            align: "right",
+            render: (r) => formatGHSCell(r.own_revenue_ghs),
+          },
+          {
+            key: "stock",
+            header: "Stock",
+            align: "right",
+            render: (r) => r.stock_remaining ?? "—",
+          },
+          {
+            key: "velocity",
+            header: "Weekly velocity",
+            align: "right",
+            hideOnMobile: true,
+            render: (r) => Number(r.weekly_velocity).toFixed(1),
+          },
+        ]
+      : [
+          { key: "name", header: "Product", render: (r) => r.product_name },
+          {
+            key: "units",
+            header: "Platform units",
+            align: "right",
+            render: (r) => r.platform_units_sold,
+          },
+          {
+            key: "orders",
+            header: "Orders",
+            align: "right",
+            hideOnMobile: true,
+            render: (r) => r.platform_orders,
+          },
+          {
+            key: "customers",
+            header: "Customers",
+            align: "right",
+            render: (r) => r.platform_customers,
+          },
+          {
+            key: "sellers",
+            header: "Wholesalers selling",
+            align: "right",
+            hideOnMobile: true,
+            render: (r) => r.platform_wholesalers,
+          },
+          {
+            key: "velocity",
+            header: "Weekly velocity",
+            align: "right",
+            render: (r) => Number(r.weekly_velocity).toFixed(1),
+          },
+        ];
+
+  const totalUnits = rows.reduce(
+    (sum, row) =>
+      sum + Number(segment === "fast_movers" ? row.own_units_sold : row.platform_units_sold),
+    0,
+  );
+  const totalProducts = rows.length;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="font-display text-xl font-bold">Product analytics</h2>
+        <p className="text-sm text-muted-foreground">
+          Use your own sales to prioritise stock, then compare aggregated platform demand with your
+          catalogue. Customer and competitor identities are never shown here.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant={segment === "fast_movers" ? "default" : "outline"}
+          onClick={() => setSegment("fast_movers")}
+        >
+          <BarChart3 className="mr-2 h-4 w-4" /> Your fast movers
+        </Button>
+        <Button
+          variant={segment === "catalogue_gaps" ? "default" : "outline"}
+          onClick={() => setSegment("catalogue_gaps")}
+        >
+          <PackageSearch className="mr-2 h-4 w-4" /> Catalogue gaps
+        </Button>
+      </div>
+      <ReportKpis
+        loading={loading}
+        items={[
+          {
+            label: "Products shown",
+            value: String(totalProducts),
+            icon: <Package className="h-4 w-4" />,
+          },
+          {
+            label: segment === "fast_movers" ? "Your units sold" : "Platform units sold",
+            value: String(totalUnits),
+            icon: <BarChart3 className="h-4 w-4" />,
+          },
+        ]}
+      />
+      {segment === "catalogue_gaps" && (
+        <p className="text-xs text-muted-foreground">
+          Gaps are products with recorded platform demand that are not currently active in your
+          catalogue. Demand is aggregated for the selected period; it is not a guaranteed forecast.
+        </p>
+      )}
+      <ReportTable
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => r.product_id}
+        loading={loading}
+        error={error}
+        onRetry={load}
+        emptyMessage={
+          segment === "fast_movers"
+            ? "No catalogue products sold in this range yet."
+            : "No catalogue gaps found in this range."
+        }
+      />
+    </div>
   );
 }
 
