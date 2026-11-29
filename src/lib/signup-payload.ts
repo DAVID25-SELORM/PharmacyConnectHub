@@ -1,6 +1,7 @@
 import { normalizeGhanaPhone } from "@/lib/ghana-phone";
+import type { FacilityKind } from "@/lib/business-kind";
 
-export type SignupRole = "pharmacy" | "hospital_clinic" | "wholesaler";
+export type SignupRole = "pharmacy" | "wholesaler";
 
 export type SignupFormInput = {
   businessEmail: string;
@@ -24,6 +25,7 @@ export type SignupFormInput = {
 type SignupMetadata = {
   business_name: string;
   city: string;
+  facility_kind: FacilityKind | null;
   full_name: string;
   gps_address: string | null;
   license_number: string;
@@ -34,7 +36,6 @@ type SignupMetadata = {
   public_phone: string;
   region: string;
   role: SignupRole;
-  facility_kind: "hospital_clinic" | null;
   superintendent_email: string | null;
   superintendent_name: string | null;
   superintendent_phone: string | null;
@@ -49,6 +50,7 @@ type SignupMetadata = {
 export function buildSignupPayload(
   form: SignupFormInput,
   role: SignupRole,
+  facilityKind: FacilityKind | null = null,
 ): {
   email: string;
   metadata: SignupMetadata;
@@ -65,7 +67,7 @@ export function buildSignupPayload(
       full_name: form.ownerFullName.trim(),
       phone: normalizeGhanaPhone(form.ownerPhone),
       role,
-      facility_kind: role === "hospital_clinic" ? "hospital_clinic" : null,
+      facility_kind: role === "pharmacy" ? facilityKind : null,
       business_name: form.businessName.trim(),
       license_number: form.licenseNumber.trim(),
       city: form.city.trim(),

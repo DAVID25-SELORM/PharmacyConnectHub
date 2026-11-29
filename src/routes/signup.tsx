@@ -4,6 +4,7 @@ import { Building2, CheckCircle, Hospital, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -22,6 +23,7 @@ import { formatGhanaPhone } from "@/lib/ghana-phone";
 import { getSignupSchema, type SignupForm } from "@/lib/signup-validation";
 import { buildSignupPayload } from "@/lib/signup-payload";
 import { getAppUrl } from "@/lib/site-url";
+import { consentMetadata } from "@/lib/privacy";
 
 export const Route = createFileRoute("/signup")({
   head: () => ({
@@ -37,7 +39,11 @@ type TextField = keyof SignupForm;
 
 function SignupPage() {
   const navigate = useNavigate();
-  const [role, setRole] = useState<"pharmacy" | "hospital_clinic" | "wholesaler">("pharmacy");
+  // A hospital or clinic buys like a pharmacy, so it signs up with the pharmacy role.
+  const [kind, setKind] = useState<"pharmacy" | "hospital_clinic" | "wholesaler">("pharmacy");
+  const role = kind === "wholesaler" ? "wholesaler" : "pharmacy";
+  const isFacility = kind === "hospital_clinic";
+  const buyerName = isFacility ? "Hospital / clinic" : "Pharmacy";
   const [form, setForm] = useState<SignupForm>({
     ownerFullName: "",
     ownerPhone: "",
@@ -61,6 +67,7 @@ function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const update = (field: TextField, value: SignupForm[TextField]) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -96,6 +103,11 @@ function SignupPage() {
       document.getElementById("confirmPassword")?.focus();
       return;
     }
+    if (!agreed) {
+      toast.error("Please accept the Terms of Use and Privacy Notice to continue.");
+      document.getElementById("agree")?.focus();
+      return;
+    }
 
     const parsed = getSignupSchema(role).safeParse(form);
     if (!parsed.success) {
@@ -112,14 +124,18 @@ function SignupPage() {
 
     try {
       const redirectUrl = getAppUrl("/dashboard");
-      const signupPayload = buildSignupPayload(parsed.data, role);
+      const signupPayload = buildSignupPayload(
+        parsed.data,
+        role,
+        isFacility ? "hospital_clinic" : null,
+      );
 
       const { data, error } = await supabase.auth.signUp({
         email: signupPayload.email,
         password: form.password,
         options: {
           emailRedirectTo: redirectUrl,
-          data: signupPayload.metadata,
+          data: { ...signupPayload.metadata, ...consentMetadata() },
         },
       });
 
@@ -188,51 +204,35 @@ function SignupPage() {
               public, while owner and superintendent contacts stay internal.
             </p>
 
-            <div className="mt-6 grid grid-cols-3 gap-2 rounded-xl bg-muted p-1">
-              <button
-                type="button"
-                onClick={() => setRole("pharmacy")}
-                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
-                  role === "pharmacy"
-                    ? "bg-surface text-foreground shadow-soft"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Store className="h-4 w-4" /> Pharmacy
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole("hospital_clinic")}
-                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
-                  role === "hospital_clinic"
-                    ? "bg-surface text-foreground shadow-soft"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Hospital className="h-4 w-4" /> Hospital / clinic
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole("wholesaler")}
-                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
-                  role === "wholesaler"
-                    ? "bg-surface text-foreground shadow-soft"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Building2 className="h-4 w-4" /> Wholesaler
-              </button>
+            <div className="mt-6 grid grid-cols-1 gap-2 rounded-xl bg-muted p-1 sm:grid-cols-3">
+              {(
+                [
+                  { value: "pharmacy", label: "Pharmacy", icon: Store },
+                  { value: "hospital_clinic", label: "Hospital / clinic", icon: Hospital },
+                  { value: "wholesaler", label: "Wholesaler", icon: Building2 },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setKind(option.value)}
+                  aria-pressed={kind === option.value}
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+                    kind === option.value
+                      ? "bg-surface text-foreground shadow-soft"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <option.icon className="h-4 w-4" /> {option.label}
+                </button>
+              ))}
             </div>
 
             <form className="mt-6 space-y-6" onSubmit={onSubmit}>
               <section className="space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-5">
                 <div>
                   <h2 className="font-display text-lg font-semibold">
-                    {role === "pharmacy"
-                      ? "Pharmacy Information"
-                      : role === "hospital_clinic"
-                        ? "Hospital / clinic information"
-                        : "Business Information"}
+                    {role === "pharmacy" ? `${buyerName} Information` : "Business Information"}
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     These are the details we use to present and verify your workspace.
@@ -242,11 +242,7 @@ function SignupPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="businessName">
-                      {role === "pharmacy"
-                        ? "Pharmacy name"
-                        : role === "hospital_clinic"
-                          ? "Hospital / clinic name"
-                          : "Wholesale company name"}
+                      {role === "pharmacy" ? `${buyerName} name` : "Wholesale company name"}
                     </Label>
                     <Input
                       id="businessName"
@@ -254,10 +250,10 @@ function SignupPage() {
                       onChange={(e) => update("businessName", e.target.value)}
                       placeholder={
                         role === "pharmacy"
-                          ? "e.g. Goodlife Pharmacy"
-                          : role === "hospital_clinic"
-                            ? "e.g. Sunrise Medical Centre"
-                            : "e.g. Drugxone Wholesale"
+                          ? isFacility
+                            ? "e.g. Ridge Community Clinic"
+                            : "e.g. Goodlife Pharmacy"
+                          : "e.g. Drugxone Wholesale"
                       }
                       required
                     />
@@ -265,10 +261,8 @@ function SignupPage() {
                   <div className="space-y-2">
                     <Label htmlFor="businessPhone">
                       {role === "pharmacy"
-                        ? "Pharmacy phone (public)"
-                        : role === "hospital_clinic"
-                          ? "Hospital / clinic phone (public)"
-                          : "Business phone (public)"}
+                        ? `${buyerName} phone (public)`
+                        : "Business phone (public)"}
                     </Label>
                     <Input
                       id="businessPhone"
@@ -286,7 +280,9 @@ function SignupPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="businessEmail">
-                      {role === "pharmacy" ? "Pharmacy email (public)" : "Business email (public)"}
+                      {role === "pharmacy"
+                        ? `${buyerName} email (public)`
+                        : "Business email (public)"}
                     </Label>
                     <Input
                       id="businessEmail"
@@ -301,10 +297,10 @@ function SignupPage() {
                   <div className="space-y-2">
                     <Label htmlFor="license">
                       {role === "pharmacy"
-                        ? "Pharmacy Council license #"
-                        : role === "hospital_clinic"
-                          ? "Facility licence / registration #"
-                          : "Pharmacy Council license / business registration #"}
+                        ? isFacility
+                          ? "Pharmacy Council license # (of the pharmacy or dispensary)"
+                          : "Pharmacy Council license #"
+                        : "Pharmacy Council license / business registration #"}
                     </Label>
                     <Input
                       id="license"
@@ -516,9 +512,13 @@ function SignupPage() {
                       type={showPassword ? "text" : "password"}
                       value={form.password}
                       onChange={(e) => update("password", e.target.value)}
-                      placeholder="At least 8 characters"
+                      placeholder="At least 10 characters"
                       required
                       autoComplete="new-password"
+                    />
+                    <PasswordStrength
+                      password={form.password}
+                      context={{ email: form.ownerEmail, name: form.ownerFullName }}
                     />
                   </div>
                 </div>
@@ -545,13 +545,33 @@ function SignupPage() {
                 </div>
               </section>
 
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="agree"
+                  checked={agreed}
+                  onCheckedChange={(value) => setAgreed(value === true)}
+                  className="mt-0.5"
+                />
+                <Label htmlFor="agree" className="text-sm font-normal leading-snug">
+                  I have read and agree to the{" "}
+                  <Link to="/terms" target="_blank" className="font-medium text-primary underline">
+                    Terms of Use
+                  </Link>{" "}
+                  and the{" "}
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    className="font-medium text-primary underline"
+                  >
+                    Privacy Notice
+                  </Link>
+                  .
+                </Label>
+              </div>
+
               <Button type="submit" variant="hero" size="lg" className="w-full" disabled={loading}>
                 {loading ? "Creating account..." : "Create account"}
               </Button>
-
-              <p className="text-xs text-muted-foreground text-center">
-                By creating an account you agree to our terms and privacy policy.
-              </p>
             </form>
 
             <p className="mt-6 text-center text-sm text-muted-foreground">
