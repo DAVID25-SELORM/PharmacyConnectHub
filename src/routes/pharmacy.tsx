@@ -391,15 +391,25 @@ function PharmacyDashboardContent() {
       );
       setProducts(loadedProducts);
       const wholesalerIds = [...new Set(loadedProducts.map((p) => p.wholesaler_id))];
-      const discountResults = await Promise.all(
-        wholesalerIds.map(async (id) => {
-          const result = await (supabase as any).rpc("get_my_customer_discount", {
-            p_wholesaler_id: id,
-          });
-          return [id, Array.isArray(result.data) ? result.data[0] : null] as const;
-        }),
-      );
-      setDiscounts(Object.fromEntries(discountResults.filter(([, value]) => value)));
+      if (wholesalerIds.length === 0) {
+        setDiscounts({});
+      } else {
+        const discountsResult = await (supabase as any).rpc("get_my_customer_discounts", {
+          p_wholesaler_ids: wholesalerIds,
+        });
+        const discountRows = (Array.isArray(discountsResult.data) ? discountsResult.data : []) as Array<{
+          wholesaler_id: string;
+          discount_type: string;
+          discount_percent?: number;
+          discount_amount?: number;
+          minimum_order_value: number;
+        }>;
+        setDiscounts(
+          Object.fromEntries(
+            discountRows.map((row) => [row.wholesaler_id, row]),
+          ),
+        );
+      }
       const termsResult = await (supabase as any).rpc("list_order_terms", {
         p_wholesaler_ids: wholesalerIds,
       });
