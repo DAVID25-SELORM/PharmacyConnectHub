@@ -19,14 +19,18 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PharmacyRouteImport } from './routes/pharmacy'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as StaffRouteImport } from './routes/staff'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WholesalerRouteImport } from './routes/wholesaler'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminBillingRouteImport } from './routes/admin.billing'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminPrivacyRouteImport } from './routes/admin.privacy'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminStaffRouteImport } from './routes/admin.staff'
 import { Route as AdminVerificationRouteImport } from './routes/admin.verification'
@@ -95,9 +99,19 @@ const PharmacyRoute = PharmacyRouteImport.update({
   path: '/pharmacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SecurityRoute = SecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -113,6 +127,11 @@ const SignupRoute = SignupRouteImport.update({
 const StaffRoute = StaffRouteImport.update({
   id: '/staff',
   path: '/staff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WholesalerRoute = WholesalerRouteImport.update({
@@ -133,6 +152,11 @@ const AdminBillingRoute = AdminBillingRouteImport.update({
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPrivacyRoute = AdminPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
@@ -232,14 +256,18 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/pharmacy': typeof PharmacyRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/staff': typeof StaffRoute
+  '/terms': typeof TermsRoute
   '/wholesaler': typeof WholesalerRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/privacy': typeof AdminPrivacyRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/verification': typeof AdminVerificationRoute
@@ -269,14 +297,18 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/pharmacy': typeof PharmacyRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/staff': typeof StaffRoute
+  '/terms': typeof TermsRoute
   '/wholesaler': typeof WholesalerRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/privacy': typeof AdminPrivacyRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/verification': typeof AdminVerificationRoute
@@ -307,14 +339,18 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/pharmacy': typeof PharmacyRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/staff': typeof StaffRoute
+  '/terms': typeof TermsRoute
   '/wholesaler': typeof WholesalerRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/privacy': typeof AdminPrivacyRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/verification': typeof AdminVerificationRoute
@@ -346,14 +382,18 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/pharmacy'
+    | '/privacy'
     | '/reset-password'
+    | '/security'
     | '/settings'
     | '/signup'
     | '/staff'
+    | '/terms'
     | '/wholesaler'
     | '/admin/activity'
     | '/admin/billing'
     | '/admin/payments'
+    | '/admin/privacy'
     | '/admin/reports'
     | '/admin/staff'
     | '/admin/verification'
@@ -383,14 +423,18 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/pharmacy'
+    | '/privacy'
     | '/reset-password'
+    | '/security'
     | '/settings'
     | '/signup'
     | '/staff'
+    | '/terms'
     | '/wholesaler'
     | '/admin/activity'
     | '/admin/billing'
     | '/admin/payments'
+    | '/admin/privacy'
     | '/admin/reports'
     | '/admin/staff'
     | '/admin/verification'
@@ -420,14 +464,18 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/pharmacy'
+    | '/privacy'
     | '/reset-password'
+    | '/security'
     | '/settings'
     | '/signup'
     | '/staff'
+    | '/terms'
     | '/wholesaler'
     | '/admin/activity'
     | '/admin/billing'
     | '/admin/payments'
+    | '/admin/privacy'
     | '/admin/reports'
     | '/admin/staff'
     | '/admin/verification'
@@ -458,10 +506,13 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
   PharmacyRoute: typeof PharmacyRoute
+  PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
   StaffRoute: typeof StaffRoute
+  TermsRoute: typeof TermsRoute
   WholesalerRoute: typeof WholesalerRoute
   PayReturnRoute: typeof PayReturnRoute
   PharmacyAccountingRoute: typeof PharmacyAccountingRoute
@@ -551,11 +602,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PharmacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/security': {
+      id: '/security'
+      path: '/security'
+      fullPath: '/security'
+      preLoaderRoute: typeof SecurityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -577,6 +642,13 @@ declare module '@tanstack/react-router' {
       path: '/staff'
       fullPath: '/staff'
       preLoaderRoute: typeof StaffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wholesaler': {
@@ -605,6 +677,13 @@ declare module '@tanstack/react-router' {
       path: '/payments'
       fullPath: '/admin/payments'
       preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/privacy': {
+      id: '/admin/privacy'
+      path: '/privacy'
+      fullPath: '/admin/privacy'
+      preLoaderRoute: typeof AdminPrivacyRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/reports': {
@@ -733,6 +812,7 @@ interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
   AdminBillingRoute: typeof AdminBillingRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminPrivacyRoute: typeof AdminPrivacyRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminStaffRoute: typeof AdminStaffRoute
   AdminVerificationRoute: typeof AdminVerificationRoute
@@ -742,6 +822,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
   AdminBillingRoute: AdminBillingRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminPrivacyRoute: AdminPrivacyRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminStaffRoute: AdminStaffRoute,
   AdminVerificationRoute: AdminVerificationRoute,
@@ -760,10 +841,13 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
   PharmacyRoute: PharmacyRoute,
+  PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
   StaffRoute: StaffRoute,
+  TermsRoute: TermsRoute,
   WholesalerRoute: WholesalerRoute,
   PayReturnRoute: PayReturnRoute,
   PharmacyAccountingRoute: PharmacyAccountingRoute,

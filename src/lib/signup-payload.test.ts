@@ -81,10 +81,10 @@ describe("buildSignupPayload", () => {
   });
 
   it("marks hospital and clinic signups without changing the pharmacy workflow role", () => {
-    const payload = buildSignupPayload(baseForm, "hospital_clinic");
+    const payload = buildSignupPayload(baseForm, "pharmacy", "hospital_clinic");
 
     expect(payload.metadata).toMatchObject({
-      role: "hospital_clinic",
+      role: "pharmacy",
       facility_kind: "hospital_clinic",
       owner_is_superintendent: true,
       superintendent_name: null,
