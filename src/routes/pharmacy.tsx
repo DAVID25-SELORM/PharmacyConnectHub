@@ -291,6 +291,11 @@ function PharmacyDashboardContent() {
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueHasMore, setCatalogueHasMore] = useState(false);
   const [catalogueCursor, setCatalogueCursor] = useState<{ name: string; id: string } | null>(null);
+  const [catalogueTotals, setCatalogueTotals] = useState({
+    medicines: 0,
+    wholesalers: 0,
+    categories: 0,
+  });
   const catalogueRequest = useRef(0);
   const [discounts, setDiscounts] = useState<
     Record<
@@ -395,6 +400,21 @@ function PharmacyDashboardContent() {
         setCatalogueLoading(false);
         toast.error("Could not load the medicine catalogue. Please try again.");
         return;
+      }
+      if (!append) {
+        const summaryResult = await (supabase as any).rpc("marketplace_catalogue_summary", {
+          p_search: debouncedCatalogueSearch || null,
+          p_category: catalogueCategory === "all" ? null : catalogueCategory,
+          p_wholesaler_id: catalogueWholesalerId === "all" ? null : catalogueWholesalerId,
+        });
+        if (requestId !== catalogueRequest.current) return;
+        if (!summaryResult.error && summaryResult.data) {
+          setCatalogueTotals({
+            medicines: Number(summaryResult.data.medicines ?? 0),
+            wholesalers: Number(summaryResult.data.wholesalers ?? 0),
+            categories: Number(summaryResult.data.categories ?? 0),
+          });
+        }
       }
       const loadedProducts = (Array.isArray(data?.items) ? data.items : []) as Product[];
       setProducts((previous) => (append ? [...previous, ...loadedProducts] : loadedProducts));
@@ -1071,6 +1091,9 @@ function PharmacyDashboardContent() {
               wholesalerId={catalogueWholesalerId}
               loading={catalogueLoading}
               hasMore={catalogueHasMore}
+              totalMedicines={catalogueTotals.medicines}
+              totalWholesalers={catalogueTotals.wholesalers}
+              totalCategories={catalogueTotals.categories}
               onQueryChange={setCatalogueSearch}
               onCategoryChange={setCatalogueCategory}
               onSortChange={setCatalogueSort}
@@ -1711,6 +1734,9 @@ function CatalogView({
   wholesalerId,
   loading,
   hasMore,
+  totalMedicines,
+  totalWholesalers,
+  totalCategories,
   onQueryChange,
   onCategoryChange,
   onSortChange,
@@ -1740,6 +1766,9 @@ function CatalogView({
   wholesalerId: string;
   loading: boolean;
   hasMore: boolean;
+  totalMedicines: number;
+  totalWholesalers: number;
+  totalCategories: number;
   onQueryChange: (value: string) => void;
   onCategoryChange: (value: string) => void;
   onSortChange: (value: string) => void;
@@ -1778,11 +1807,6 @@ function CatalogView({
     return [...groups.values()];
   }, [filtered]);
 
-  const filteredWholesalerCount = useMemo(
-    () => new Set(filtered.map((product) => product.wholesaler_id)).size,
-    [filtered],
-  );
-
   return (
     <div>
       <div className="mb-6 grid gap-4 md:grid-cols-3">
@@ -1790,23 +1814,21 @@ function CatalogView({
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
             Approved Wholesalers
           </div>
-          <div className="mt-2 font-display text-3xl font-bold">{wholesalers.length}</div>
+          <div className="mt-2 font-display text-3xl font-bold">{totalWholesalers}</div>
           <p className="mt-2 text-sm text-muted-foreground">
             Verified suppliers currently live in the marketplace.
           </p>
         </Card>
         <Card className="p-5">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">Medicines</div>
-          <div className="mt-2 font-display text-3xl font-bold">
-            {new Set(products.map((product) => product.master_product_id)).size}
-          </div>
+          <div className="mt-2 font-display text-3xl font-bold">{totalMedicines}</div>
           <p className="mt-2 text-sm text-muted-foreground">
             Medicines grouped across verified suppliers.
           </p>
         </Card>
         <Card className="p-5">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">Categories</div>
-          <div className="mt-2 font-display text-3xl font-bold">{availableCategories.length}</div>
+          <div className="mt-2 font-display text-3xl font-bold">{totalCategories}</div>
           <p className="mt-2 text-sm text-muted-foreground">
             Therapeutic groups represented in the current catalog.
           </p>
@@ -1842,7 +1864,7 @@ function CatalogView({
               options={[
                 {
                   value: "all",
-                  label: `All wholesalers (${wholesalers.length})`,
+                  label: `All wholesalers (${totalWholesalers})`,
                   keywords: ["all", "all wholesalers", "marketplace", "everyone"],
                   searchText: `all wholesalers ${wholesalers.length}`,
                 },
@@ -1867,7 +1889,7 @@ function CatalogView({
               ]}
               value={wholesalerId}
               onValueChange={onWholesalerChange}
-              placeholder={`All wholesalers (${wholesalers.length})`}
+              placeholder={`All wholesalers (${totalWholesalers})`}
               searchPlaceholder="Search wholesalers..."
               emptyLabel="No wholesaler found."
             />
@@ -1883,8 +1905,10 @@ function CatalogView({
           </div>
         </div>
         <div className="mt-4 text-sm text-muted-foreground">
-          Showing {groupedProducts.length} medicine{groupedProducts.length === 1 ? "" : "s"} from{" "}
-          {filteredWholesalerCount} wholesaler{filteredWholesalerCount === 1 ? "" : "s"}.
+          Showing {groupedProducts.length} of {totalMedicines} medicine
+          {totalMedicines === 1 ? "" : "s"} from {totalWholesalers} wholesaler
+          {totalWholesalers === 1 ? "" : "s"}. Use search or Load more to browse the full result
+          set.
         </div>
       </Card>
 
