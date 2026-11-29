@@ -283,6 +283,15 @@ function PharmacyDashboardContent() {
   const businessId = business?.id ?? null;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [productCache, setProductCache] = useState<Record<string, Product>>({});
+  const [catalogueSearch, setCatalogueSearch] = useState("");
+  const [catalogueCategory, setCatalogueCategory] = useState("all");
+  const [catalogueSort, setCatalogueSort] = useState("relevance");
+  const [catalogueWholesalerId, setCatalogueWholesalerId] = useState("all");
+  const [catalogueLoading, setCatalogueLoading] = useState(false);
+  const [catalogueHasMore, setCatalogueHasMore] = useState(false);
+  const [catalogueCursor, setCatalogueCursor] = useState<{ name: string; id: string } | null>(null);
+  const catalogueRequest = useRef(0);
   const [discounts, setDiscounts] = useState<
     Record<
       string,
@@ -367,62 +376,77 @@ function PharmacyDashboardContent() {
     }
   }, [loading, user, business, businesses, roles, navigate]);
 
-  useEffect(() => {
-    if (loading || !user) return;
-
-    void supabase.rpc("list_marketplace_catalogue").then(async ({ data, error }) => {
+  const debouncedCatalogueSearch = useDebouncedValue(catalogueSearch, 250);
+  const loadCataloguePage = useCallback(
+    async (cursor: { name: string; id: string } | null, append: boolean) => {
+      if (loading || !user) return;
+      const requestId = ++catalogueRequest.current;
+      setCatalogueLoading(true);
+      const { data, error } = await (supabase as any).rpc("search_marketplace_catalogue", {
+        p_search: debouncedCatalogueSearch || null,
+        p_category: catalogueCategory === "all" ? null : catalogueCategory,
+        p_wholesaler_id: catalogueWholesalerId === "all" ? null : catalogueWholesalerId,
+        p_cursor_name: cursor?.name ?? null,
+        p_cursor_id: cursor?.id ?? null,
+        p_limit: 50,
+      });
+      if (requestId !== catalogueRequest.current) return;
       if (error) {
-        toast.error("Could not load the medicine catalogue. Please refresh and try again.");
+        setCatalogueLoading(false);
+        toast.error("Could not load the medicine catalogue. Please try again.");
         return;
       }
-      const catalogue = (Array.isArray(data) ? data : []) as unknown as MasterCatalogueEntry[];
-      const loadedProducts = (catalogue ?? []).flatMap((master) =>
-        (Array.isArray(master.offers) ? master.offers : []).map((offer) => ({
-          ...offer,
-          master_product_id: master.id,
-          name: master.name,
-          generic_name: master.generic_name,
-          strength: master.strength,
-          brand: master.brand_name,
-          form: master.dosage_form,
-          pack_size: master.pack_size,
-          category: master.category,
-        })),
-      );
-      setProducts(loadedProducts);
+      const loadedProducts = (Array.isArray(data?.items) ? data.items : []) as Product[];
+      setProducts((previous) => (append ? [...previous, ...loadedProducts] : loadedProducts));
+      setProductCache((previous) => {
+        const next = { ...previous };
+        for (const product of loadedProducts) next[product.id] = product;
+        return next;
+      });
+      const nextCursor =
+        data?.next_cursor_name && data?.next_cursor_id
+          ? { name: String(data.next_cursor_name), id: String(data.next_cursor_id) }
+          : null;
+      setCatalogueCursor(nextCursor);
+      setCatalogueHasMore(Boolean(data?.has_more));
       const wholesalerIds = [...new Set(loadedProducts.map((p) => p.wholesaler_id))];
-      if (wholesalerIds.length === 0) {
-        setDiscounts({});
-      } else {
-        const discountsResult = await (supabase as any).rpc("get_my_customer_discounts", {
-          p_wholesaler_ids: wholesalerIds,
-        });
-        const discountRows = (Array.isArray(discountsResult.data) ? discountsResult.data : []) as Array<{
+      if (wholesalerIds.length > 0) {
+        const [discountsResult, termsResult] = await Promise.all([
+          (supabase as any).rpc("get_my_customer_discounts", { p_wholesaler_ids: wholesalerIds }),
+          (supabase as any).rpc("list_order_terms", { p_wholesaler_ids: wholesalerIds }),
+        ]);
+        if (requestId !== catalogueRequest.current) return;
+        const discountRows = (
+          Array.isArray(discountsResult.data) ? discountsResult.data : []
+        ) as Array<{
           wholesaler_id: string;
           discount_type: string;
           discount_percent?: number;
           discount_amount?: number;
           minimum_order_value: number;
         }>;
-        setDiscounts(
-          Object.fromEntries(
-            discountRows.map((row) => [row.wholesaler_id, row]),
+        setDiscounts((previous) => ({
+          ...previous,
+          ...Object.fromEntries(discountRows.map((row) => [row.wholesaler_id, row])),
+        }));
+        setTerms((previous) => ({
+          ...previous,
+          ...Object.fromEntries(
+            (Array.isArray(termsResult.data) ? (termsResult.data as OrderTerms[]) : []).map(
+              (row) => [row.wholesaler_id, row],
+            ),
           ),
-        );
+        }));
       }
-      const termsResult = await (supabase as any).rpc("list_order_terms", {
-        p_wholesaler_ids: wholesalerIds,
-      });
-      setTerms(
-        Object.fromEntries(
-          (Array.isArray(termsResult.data) ? (termsResult.data as OrderTerms[]) : []).map((row) => [
-            row.wholesaler_id,
-            row,
-          ]),
-        ),
-      );
-    });
-  }, [loading, user]);
+      setCatalogueLoading(false);
+    },
+    [catalogueCategory, catalogueWholesalerId, debouncedCatalogueSearch, loading, user],
+  );
+
+  useEffect(() => {
+    setCatalogueCursor(null);
+    void loadCataloguePage(null, false);
+  }, [loadCataloguePage]);
 
   useEffect(() => {
     if (!businessId) return;
@@ -559,7 +583,11 @@ function PharmacyDashboardContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [businessId]);
 
-  const productMap = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
+  const cachedProducts = useMemo(() => Object.values(productCache), [productCache]);
+  const productMap = useMemo(
+    () => Object.fromEntries(cachedProducts.map((p) => [p.id, p])),
+    [cachedProducts],
+  );
   const reorderLists = useReorderLists(businessId);
   const [returnOrder, setReturnOrder] = useState<{ id: string; order_number: string } | null>(null);
   const [returnsVersion, setReturnsVersion] = useState(0);
@@ -567,8 +595,8 @@ function PharmacyDashboardContent() {
     null,
   );
   const offersByMaster = useMemo(
-    () => groupOffersByMaster(products as unknown as Array<CatalogueOffer>),
-    [products],
+    () => groupOffersByMaster(cachedProducts as unknown as Array<CatalogueOffer>),
+    [cachedProducts],
   );
 
   const addLinesToCart = (lines: Array<{ offer: { id: string }; quantity: number }>) => {
@@ -1037,6 +1065,19 @@ function PharmacyDashboardContent() {
               products={products}
               discounts={discounts}
               wholesalers={approvedWholesalers}
+              query={catalogueSearch}
+              category={catalogueCategory}
+              sort={catalogueSort}
+              wholesalerId={catalogueWholesalerId}
+              loading={catalogueLoading}
+              hasMore={catalogueHasMore}
+              onQueryChange={setCatalogueSearch}
+              onCategoryChange={setCatalogueCategory}
+              onSortChange={setCatalogueSort}
+              onWholesalerChange={setCatalogueWholesalerId}
+              onLoadMore={() => {
+                if (catalogueCursor) void loadCataloguePage(catalogueCursor, true);
+              }}
               addToCart={addToCart}
               canOrder={canOrder}
               canEditLists={canEditLists}
@@ -1048,7 +1089,7 @@ function PharmacyDashboardContent() {
           <TabsContent value="lists">
             <ReorderListsView
               api={reorderLists}
-              products={products as unknown as Array<CatalogueOffer>}
+              products={cachedProducts as unknown as Array<CatalogueOffer>}
               discounts={discounts}
               productRules={productRules}
               canEdit={canEditLists}
@@ -1664,6 +1705,17 @@ function CatalogView({
   products,
   discounts,
   wholesalers,
+  query,
+  category,
+  sort,
+  wholesalerId,
+  loading,
+  hasMore,
+  onQueryChange,
+  onCategoryChange,
+  onSortChange,
+  onWholesalerChange,
+  onLoadMore,
   addToCart,
   canOrder,
   canEditLists,
@@ -1682,6 +1734,17 @@ function CatalogView({
     }
   >;
   wholesalers: WholesalerSummary[];
+  query: string;
+  category: string;
+  sort: string;
+  wholesalerId: string;
+  loading: boolean;
+  hasMore: boolean;
+  onQueryChange: (value: string) => void;
+  onCategoryChange: (value: string) => void;
+  onSortChange: (value: string) => void;
+  onWholesalerChange: (value: string) => void;
+  onLoadMore: () => void;
   addToCart: (id: string) => void;
   canOrder: boolean;
   canEditLists: boolean;
@@ -1689,18 +1752,6 @@ function CatalogView({
   terms: Record<string, OrderTerms>;
   productRules: ProductRule[];
 }) {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<string>("all");
-  const [sort, setSort] = useState<string>("relevance");
-  const [wholesalerId, setWholesalerId] = useState<string>("all");
-
-  useEffect(() => {
-    if (wholesalerId === "all") return;
-    if (!wholesalers.some((wholesaler) => wholesaler.id === wholesalerId)) {
-      setWholesalerId("all");
-    }
-  }, [wholesalerId, wholesalers]);
-
   const availableCategories = useMemo(
     () =>
       [
@@ -1713,34 +1764,9 @@ function CatalogView({
     [products],
   );
 
-  useEffect(() => {
-    if (category !== "all" && !availableCategories.includes(category)) setCategory("all");
-  }, [availableCategories, category]);
-
   const filtered = useMemo(() => {
-    let list = products.filter((p) => {
-      const q = query.toLowerCase();
-      const matchQ =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        (p.brand ?? "").toLowerCase().includes(q) ||
-        (p.category ?? "").toLowerCase().includes(q) ||
-        (p.generic_name ?? "").toLowerCase().includes(q) ||
-        p.name
-          .toLowerCase()
-          .replace(/[^a-z0-9.]/g, "")
-          .includes(q.replace(/[^a-z0-9.]/g, ""));
-      const matchC = category === "all" || p.category === category;
-      const matchW = wholesalerId === "all" || p.wholesaler_id === wholesalerId;
-      return matchQ && matchC && matchW;
-    });
-    if (sort === "price-asc")
-      list = [...list].sort((a, b) => Number(a.price_ghs) - Number(b.price_ghs));
-    if (sort === "price-desc")
-      list = [...list].sort((a, b) => Number(b.price_ghs) - Number(a.price_ghs));
-    if (sort === "name") list = [...list].sort((a, b) => a.name.localeCompare(b.name));
-    return list;
-  }, [query, category, sort, products, wholesalerId]);
+    return sort === "name" ? [...products].sort((a, b) => a.name.localeCompare(b.name)) : products;
+  }, [sort, products]);
 
   const groupedProducts = useMemo(() => {
     const groups = new Map<string, Product[]>();
@@ -1794,12 +1820,12 @@ function CatalogView({
             <Input
               placeholder="Search drug, brand, category…"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => onQueryChange(e.target.value)}
               className="pl-9"
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex">
-            <Select value={category} onValueChange={setCategory}>
+            <Select value={category} onValueChange={onCategoryChange}>
               <SelectTrigger className="lg:w-44">
                 <SelectValue />
               </SelectTrigger>
@@ -1840,19 +1866,17 @@ function CatalogView({
                 }),
               ]}
               value={wholesalerId}
-              onValueChange={setWholesalerId}
+              onValueChange={onWholesalerChange}
               placeholder={`All wholesalers (${wholesalers.length})`}
               searchPlaceholder="Search wholesalers..."
               emptyLabel="No wholesaler found."
             />
-            <Select value={sort} onValueChange={setSort}>
+            <Select value={sort} onValueChange={onSortChange}>
               <SelectTrigger className="lg:w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="relevance">Relevance</SelectItem>
-                <SelectItem value="price-asc">Price: low to high</SelectItem>
-                <SelectItem value="price-desc">Price: high to low</SelectItem>
                 <SelectItem value="name">Name A–Z</SelectItem>
               </SelectContent>
             </Select>
@@ -1931,6 +1955,13 @@ function CatalogView({
               </Card>
             );
           })}
+        </div>
+      )}
+      {hasMore && (
+        <div className="flex justify-center pt-2">
+          <Button variant="outline" onClick={onLoadMore} disabled={loading}>
+            {loading ? "Loading…" : "Load more medicines"}
+          </Button>
         </div>
       )}
     </div>
