@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Building2, CheckCircle, Store } from "lucide-react";
+import { Building2, CheckCircle, Hospital, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -37,7 +37,7 @@ type TextField = keyof SignupForm;
 
 function SignupPage() {
   const navigate = useNavigate();
-  const [role, setRole] = useState<"pharmacy" | "wholesaler">("pharmacy");
+  const [role, setRole] = useState<"pharmacy" | "hospital_clinic" | "wholesaler">("pharmacy");
   const [form, setForm] = useState<SignupForm>({
     ownerFullName: "",
     ownerPhone: "",
@@ -188,7 +188,7 @@ function SignupPage() {
               public, while owner and superintendent contacts stay internal.
             </p>
 
-            <div className="mt-6 grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
+            <div className="mt-6 grid grid-cols-3 gap-2 rounded-xl bg-muted p-1">
               <button
                 type="button"
                 onClick={() => setRole("pharmacy")}
@@ -199,6 +199,17 @@ function SignupPage() {
                 }`}
               >
                 <Store className="h-4 w-4" /> Pharmacy
+              </button>
+              <button
+                type="button"
+                onClick={() => setRole("hospital_clinic")}
+                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+                  role === "hospital_clinic"
+                    ? "bg-surface text-foreground shadow-soft"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Hospital className="h-4 w-4" /> Hospital / clinic
               </button>
               <button
                 type="button"
@@ -217,7 +228,11 @@ function SignupPage() {
               <section className="space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-5">
                 <div>
                   <h2 className="font-display text-lg font-semibold">
-                    {role === "pharmacy" ? "Pharmacy Information" : "Business Information"}
+                    {role === "pharmacy"
+                      ? "Pharmacy Information"
+                      : role === "hospital_clinic"
+                        ? "Hospital / clinic information"
+                        : "Business Information"}
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     These are the details we use to present and verify your workspace.
@@ -227,21 +242,33 @@ function SignupPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="businessName">
-                      {role === "pharmacy" ? "Pharmacy name" : "Wholesale company name"}
+                      {role === "pharmacy"
+                        ? "Pharmacy name"
+                        : role === "hospital_clinic"
+                          ? "Hospital / clinic name"
+                          : "Wholesale company name"}
                     </Label>
                     <Input
                       id="businessName"
                       value={form.businessName}
                       onChange={(e) => update("businessName", e.target.value)}
                       placeholder={
-                        role === "pharmacy" ? "e.g. Goodlife Pharmacy" : "e.g. Drugxone Wholesale"
+                        role === "pharmacy"
+                          ? "e.g. Goodlife Pharmacy"
+                          : role === "hospital_clinic"
+                            ? "e.g. Sunrise Medical Centre"
+                            : "e.g. Drugxone Wholesale"
                       }
                       required
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="businessPhone">
-                      {role === "pharmacy" ? "Pharmacy phone (public)" : "Business phone (public)"}
+                      {role === "pharmacy"
+                        ? "Pharmacy phone (public)"
+                        : role === "hospital_clinic"
+                          ? "Hospital / clinic phone (public)"
+                          : "Business phone (public)"}
                     </Label>
                     <Input
                       id="businessPhone"
@@ -275,7 +302,9 @@ function SignupPage() {
                     <Label htmlFor="license">
                       {role === "pharmacy"
                         ? "Pharmacy Council license #"
-                        : "Pharmacy Council license / business registration #"}
+                        : role === "hospital_clinic"
+                          ? "Facility licence / registration #"
+                          : "Pharmacy Council license / business registration #"}
                     </Label>
                     <Input
                       id="license"

@@ -373,7 +373,13 @@ function OnboardingPage() {
   const docTypes =
     business.type === "pharmacy"
       ? [
-          { key: "pharmacy_council", label: "Pharmacy Council License" },
+          {
+            key: "pharmacy_council",
+            label:
+              business.facility_kind === "hospital_clinic"
+                ? "Facility licence / registration"
+                : "Pharmacy Council License",
+          },
           { key: "business_registration", label: "Business Registration" },
         ]
       : [

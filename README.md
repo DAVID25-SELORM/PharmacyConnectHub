@@ -1,10 +1,11 @@
 # Drugxone
 
-Drugxone is a Supabase-backed B2B pharmaceutical marketplace for wholesalers and retail pharmacies in Ghana.
+Drugxone is a Supabase-backed B2B pharmaceutical marketplace for wholesalers, retail pharmacies, hospitals and clinics in Ghana.
 
 ## Current product scope
 
-- Email auth with onboarding for pharmacies and wholesalers
+- Email auth with onboarding for pharmacies, hospitals/clinics and wholesalers
+- Hospital/clinic accounts reuse the verified pharmacy procurement workflow while retaining a facility classification
 - Admin review flow with approve, reject, and edit business details
 - Verification gates that block unapproved businesses from using the marketplace
 - Multi-wholesaler product catalog for pharmacies

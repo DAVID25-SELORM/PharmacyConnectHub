@@ -470,7 +470,7 @@ function WorkspaceDashboardContent() {
   return (
     <div className="min-h-screen bg-background">
       <DashboardHeader
-        subtitle={business.type === "pharmacy" ? "Pharmacy workspace" : "Wholesaler workspace"}
+        subtitle={business.type === "wholesaler" ? "Wholesaler workspace" : business.facility_kind === "hospital_clinic" ? "Hospital / clinic workspace" : "Pharmacy workspace"}
         showNav={true}
         isAdmin={roles.includes("admin")}
       />
@@ -480,7 +480,9 @@ function WorkspaceDashboardContent() {
             <h1 className="font-display text-3xl font-bold">{business.name}</h1>
             <p className="mt-1 text-muted-foreground">
               {business.type === "pharmacy"
-                ? "Overview of your pharmacy workspace, orders, and marketplace access."
+                ? business.facility_kind === "hospital_clinic"
+                  ? "Overview of your hospital / clinic procurement workspace, orders, and marketplace access."
+                  : "Overview of your pharmacy workspace, orders, and marketplace access."
                 : "Overview of your wholesaler workspace, fulfilment, and catalog health."}
             </p>
           </div>

@@ -79,4 +79,17 @@ describe("buildSignupPayload", () => {
       working_hours: null,
     });
   });
+
+  it("marks hospital and clinic signups without changing the pharmacy workflow role", () => {
+    const payload = buildSignupPayload(baseForm, "hospital_clinic");
+
+    expect(payload.metadata).toMatchObject({
+      role: "hospital_clinic",
+      facility_kind: "hospital_clinic",
+      owner_is_superintendent: true,
+      superintendent_name: null,
+      superintendent_phone: null,
+      superintendent_email: null,
+    });
+  });
 });

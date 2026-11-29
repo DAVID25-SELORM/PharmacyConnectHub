@@ -5,6 +5,7 @@ import {
   CheckCheck,
   Clock,
   HelpCircle,
+  Hospital,
   BarChart3,
   FileQuestion,
   Home,
@@ -254,7 +255,9 @@ export function DashboardHeader({
           Icon: Warehouse,
           className: "border-violet-200 bg-violet-100 text-violet-800",
         }
-      : { label: "Pharmacy", Icon: Pill, className: "border-blue-200 bg-blue-100 text-blue-800" }
+      : business.facility_kind === "hospital_clinic"
+        ? { label: "Hospital / clinic", Icon: Hospital, className: "border-emerald-200 bg-emerald-100 text-emerald-800" }
+        : { label: "Pharmacy", Icon: Pill, className: "border-blue-200 bg-blue-100 text-blue-800" }
     : null;
   const workspaceRoute = business?.type === "wholesaler" ? "/wholesaler" : "/pharmacy";
   const reportsRoute =
@@ -336,7 +339,7 @@ export function DashboardHeader({
               <SelectContent>
                 {businesses.map((workspace) => (
                   <SelectItem key={workspace.id} value={workspace.id}>
-                    {workspace.name} · {workspace.type === "wholesaler" ? "Wholesaler" : "Pharmacy"}{" "}
+                    {workspace.name} · {workspace.type === "wholesaler" ? "Wholesaler" : workspace.facility_kind === "hospital_clinic" ? "Hospital / clinic" : "Pharmacy"}{" "}
                     · {workspace.staff_role}
                   </SelectItem>
                 ))}

@@ -163,6 +163,7 @@ export type Database = {
           address: string | null;
           city: string | null;
           created_at: string;
+          facility_kind: string | null;
           id: string;
           license_number: string | null;
           location_description: string | null;
@@ -182,6 +183,7 @@ export type Database = {
         };
         Insert: {
           address?: string | null;
+          facility_kind?: string | null;
           city?: string | null;
           created_at?: string;
           id?: string;
@@ -203,6 +205,7 @@ export type Database = {
         };
         Update: {
           address?: string | null;
+          facility_kind?: string | null;
           city?: string | null;
           created_at?: string;
           id?: string;
@@ -764,6 +767,7 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: {
           address: string | null;
+          facility_kind: string | null;
           city: string | null;
           id: string;
           license_number: string | null;

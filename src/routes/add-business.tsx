@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Building2, Store } from "lucide-react";
+import { Building2, Hospital, Store } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ const emptyForm: Form = {
 function AddBusinessPage() {
   const navigate = useNavigate();
   const { loading, user, business, businesses, refresh, setActiveBusiness } = useSession();
-  const [type, setType] = useState<"pharmacy" | "wholesaler">("pharmacy");
+  const [type, setType] = useState<"pharmacy" | "hospital_clinic" | "wholesaler">("pharmacy");
   const [form, setForm] = useState<Form>(emptyForm);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -126,6 +126,7 @@ function AddBusinessPage() {
         _superintendent_name: needsSuperintendent ? form.superName.trim() : null,
         _superintendent_phone: needsSuperintendent ? normalizeGhanaPhone(form.superPhone) : null,
         _superintendent_email: needsSuperintendent ? form.superEmail.trim().toLowerCase() : null,
+        _facility_kind: type === "hospital_clinic" ? "hospital_clinic" : null,
       });
 
       if (error) {
@@ -153,6 +154,7 @@ function AddBusinessPage() {
   };
 
   const isPharmacy = type === "pharmacy";
+  const isHospitalClinic = type === "hospital_clinic";
 
   return (
     <div className="min-h-screen bg-background">
@@ -160,7 +162,7 @@ function AddBusinessPage() {
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
         <h1 className="font-display text-3xl font-bold">Add another business</h1>
         <p className="mt-2 text-muted-foreground">
-          Register a second pharmacy or wholesaler under this login. Each business is verified
+          Register another pharmacy, hospital/clinic or wholesaler under this login. Each business is verified
           separately, and you can switch between them from the workspace menu.
         </p>
 
@@ -173,8 +175,8 @@ function AddBusinessPage() {
               {saveError}
             </p>
           )}
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
-            {(["pharmacy", "wholesaler"] as const).map((option) => (
+          <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted p-1">
+            {(["pharmacy", "hospital_clinic", "wholesaler"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
@@ -187,10 +189,12 @@ function AddBusinessPage() {
               >
                 {option === "pharmacy" ? (
                   <Store className="h-4 w-4" />
+                ) : option === "hospital_clinic" ? (
+                  <Hospital className="h-4 w-4" />
                 ) : (
                   <Building2 className="h-4 w-4" />
                 )}
-                {option}
+                {option === "hospital_clinic" ? "Hospital / clinic" : option}
               </button>
             ))}
           </div>
@@ -199,7 +203,7 @@ function AddBusinessPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="ab-name">
-                  {isPharmacy ? "Pharmacy name" : "Wholesale company name"}
+                  {isPharmacy ? "Pharmacy name" : isHospitalClinic ? "Hospital / clinic name" : "Wholesale company name"}
                 </Label>
                 <Input
                   id="ab-name"
@@ -212,7 +216,9 @@ function AddBusinessPage() {
                 <Label htmlFor="ab-license">
                   {isPharmacy
                     ? "Pharmacy Council license #"
-                    : "Pharmacy Council license / business registration #"}
+                    : isHospitalClinic
+                      ? "Facility licence / registration #"
+                      : "Pharmacy Council license / business registration #"}
                 </Label>
                 <Input
                   id="ab-license"

@@ -883,7 +883,7 @@ function PharmacyDashboardContent() {
     return (
       <div className="min-h-screen bg-background">
         <DashboardHeader
-          subtitle="Pharmacy workspace"
+          subtitle={business.facility_kind === "hospital_clinic" ? "Hospital / clinic workspace" : "Pharmacy workspace"}
           showNav={false}
           isAdmin={roles.includes("admin")}
         />
@@ -894,7 +894,7 @@ function PharmacyDashboardContent() {
             </div>
             <h2 className="mt-6 font-display text-2xl font-bold">Verification Pending</h2>
             <p className="mt-2 text-muted-foreground">
-              Your pharmacy registration is being reviewed by our admin team. You'll receive access
+              Your {business.facility_kind === "hospital_clinic" ? "hospital / clinic" : "pharmacy"} registration is being reviewed by our admin team. You'll receive access
               once your license and details are verified.
             </p>
             <p className="mt-4 text-sm text-muted-foreground">
@@ -909,7 +909,7 @@ function PharmacyDashboardContent() {
   return (
     <div className="min-h-screen bg-background">
       <DashboardHeader
-        subtitle="Pharmacy workspace"
+        subtitle={business.facility_kind === "hospital_clinic" ? "Hospital / clinic workspace" : "Pharmacy workspace"}
         showNav={true}
         isAdmin={roles.includes("admin")}
         rightSlot={
