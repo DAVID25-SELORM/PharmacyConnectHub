@@ -296,6 +296,7 @@ function PharmacyDashboardContent() {
     wholesalers: 0,
     categories: 0,
   });
+  const [catalogueWholesalers, setCatalogueWholesalers] = useState<WholesalerSummary[]>([]);
   const catalogueRequest = useRef(0);
   const [discounts, setDiscounts] = useState<
     Record<
@@ -414,6 +415,21 @@ function PharmacyDashboardContent() {
             wholesalers: Number(summaryResult.data.wholesalers ?? 0),
             categories: Number(summaryResult.data.categories ?? 0),
           });
+          const details = Array.isArray(summaryResult.data.wholesaler_details)
+            ? summaryResult.data.wholesaler_details
+            : [];
+          setCatalogueWholesalers(
+            details.map((row: Record<string, unknown>) => ({
+              id: String(row.id),
+              name: String(row.name ?? "Wholesaler"),
+              city: (row.city as string | null) ?? null,
+              region: (row.region as string | null) ?? null,
+              productCount: Number(row.product_count ?? 0),
+              categoryCount: Number(row.category_count ?? 0),
+              stockTotal: Number(row.stock_total ?? 0),
+              lowestPrice: row.lowest_price == null ? null : Number(row.lowest_price),
+            })),
+          );
         }
       }
       const loadedProducts = (Array.isArray(data?.items) ? data.items : []) as Product[];
@@ -662,47 +678,7 @@ function PharmacyDashboardContent() {
     );
     setReviewLines({ title: `Reorder ${orderLabel}`, lines });
   };
-  const approvedWholesalers = useMemo<WholesalerSummary[]>(() => {
-    const grouped = new Map<
-      string,
-      Omit<WholesalerSummary, "categoryCount"> & { categories: Set<string> }
-    >();
-
-    for (const product of products) {
-      const wholesaler = product.wholesaler;
-      if (!wholesaler) continue;
-
-      const existing = grouped.get(wholesaler.id);
-      if (existing) {
-        existing.productCount += 1;
-        existing.stockTotal += product.stock;
-        if (product.category) existing.categories.add(product.category);
-        existing.lowestPrice =
-          existing.lowestPrice === null
-            ? Number(product.price_ghs)
-            : Math.min(existing.lowestPrice, Number(product.price_ghs));
-        continue;
-      }
-
-      grouped.set(wholesaler.id, {
-        id: wholesaler.id,
-        name: wholesaler.name,
-        city: wholesaler.city,
-        region: wholesaler.region,
-        productCount: 1,
-        categories: new Set(product.category ? [product.category] : []),
-        stockTotal: product.stock,
-        lowestPrice: Number(product.price_ghs),
-      });
-    }
-
-    return Array.from(grouped.values())
-      .map(({ categories, ...entry }) => ({
-        ...entry,
-        categoryCount: categories.size,
-      }))
-      .sort((left, right) => left.name.localeCompare(right.name));
-  }, [products]);
+  const approvedWholesalers = catalogueWholesalers;
 
   const addToCart = (productId: string) => {
     const product = productMap[productId];
