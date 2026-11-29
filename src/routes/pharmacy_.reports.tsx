@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, FileText, ShieldCheck, Wallet } from "lucide
 import { WorkspaceGate } from "@/components/WorkspaceGate";
 import { DashboardHeader } from "@/components/DashboardShell";
 import { PriceHistoryTab } from "@/components/reports/PriceHistoryTab";
+import { ProductAnalyticsPanel } from "@/components/reports/ProductAnalyticsPanel";
 import { ReportKpis, type ReportKpi } from "@/components/reports/ReportKpis";
 import { ReportsHeader } from "@/components/reports/ReportsHeader";
 import { ReportTable, type ReportColumn } from "@/components/reports/ReportTable";
@@ -138,12 +139,17 @@ function PharmacyReportsPage() {
         />
 
         <Tabs value={tab} onValueChange={setTab} className="mt-6">
-          <Button asChild variant="outline" className="mb-4"><Link to="/pharmacy/procurement" search={{ view: "history" }}>Product purchases across marketplace & external channels</Link></Button>
+          <Button asChild variant="outline" className="mb-4">
+            <Link to="/pharmacy/procurement" search={{ view: "history" }}>
+              Product purchases across marketplace & external channels
+            </Link>
+          </Button>
           <TabsList className="mb-4 flex-wrap">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="orders">Orders &amp; Payments</TabsTrigger>
             <TabsTrigger value="purchases">Purchases (NHIS &amp; Cash)</TabsTrigger>
             <TabsTrigger value="products">Products</TabsTrigger>
+            <TabsTrigger value="product-analytics">Product analytics</TabsTrigger>
             <TabsTrigger value="suppliers">Suppliers</TabsTrigger>
             <TabsTrigger value="prices">Price history</TabsTrigger>
           </TabsList>
@@ -159,6 +165,14 @@ function PharmacyReportsPage() {
           </TabsContent>
           <TabsContent value="products">
             <ProductsTab businessId={business.id} range={applied} exportRef={exportRef} />
+          </TabsContent>
+          <TabsContent value="product-analytics">
+            <ProductAnalyticsPanel
+              mode="buyer"
+              businessId={business.id}
+              range={applied}
+              exportRef={exportRef}
+            />
           </TabsContent>
           <TabsContent value="suppliers">
             <SuppliersTab businessId={business.id} range={applied} exportRef={exportRef} />
@@ -369,7 +383,16 @@ function OrdersTab({
           onChange={(e) => setStatus(e.target.value)}
         >
           <option value="">All statuses</option>
-          {["pending", "accepted", "picking", "packed", "ready_for_dispatch", "dispatched", "delivered", "cancelled"].map((s) => (
+          {[
+            "pending",
+            "accepted",
+            "picking",
+            "packed",
+            "ready_for_dispatch",
+            "dispatched",
+            "delivered",
+            "cancelled",
+          ].map((s) => (
             <option key={s} value={s}>
               {s.replace(/_/g, " ")}
             </option>
@@ -466,7 +489,10 @@ function PurchasesTab({
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     void (supabase as any)
-      .rpc("pharmacy_report_supplier_spend", { p_business_id: businessId, ...rangeToRpcArgs(range) })
+      .rpc("pharmacy_report_supplier_spend", {
+        p_business_id: businessId,
+        ...rangeToRpcArgs(range),
+      })
       .then(({ data }: { data: SupplierRow[] | null }) => setSuppliers(data ?? []));
   }, [businessId, range.range, range.from, range.to]);
 
@@ -579,7 +605,11 @@ function PurchasesTab({
       align: "right",
       render: (r) => formatGHSCell(r.line_total_ghs),
     },
-    { key: "category", header: "Category", render: (r) => purchaseCategoryLabel(r.purchase_category) },
+    {
+      key: "category",
+      header: "Category",
+      render: (r) => purchaseCategoryLabel(r.purchase_category),
+    },
     { key: "status", header: "Status", hideOnMobile: true, render: (r) => r.status },
     { key: "payment", header: "Payment", hideOnMobile: true, render: (r) => r.payment_status },
   ];
@@ -620,7 +650,16 @@ function PurchasesTab({
           aria-label="Fulfilment status"
         >
           <option value="">All statuses</option>
-          {["pending", "accepted", "picking", "packed", "ready_for_dispatch", "dispatched", "delivered", "cancelled"].map((s) => (
+          {[
+            "pending",
+            "accepted",
+            "picking",
+            "packed",
+            "ready_for_dispatch",
+            "dispatched",
+            "delivered",
+            "cancelled",
+          ].map((s) => (
             <option key={s} value={s}>
               {s.replace(/_/g, " ")}
             </option>
@@ -705,7 +744,10 @@ function ProductsTab({
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     void (supabase as any)
-      .rpc("pharmacy_report_supplier_spend", { p_business_id: businessId, ...rangeToRpcArgs(range) })
+      .rpc("pharmacy_report_supplier_spend", {
+        p_business_id: businessId,
+        ...rangeToRpcArgs(range),
+      })
       .then(({ data }: { data: SupplierRow[] | null }) => setSuppliers(data ?? []));
   }, [businessId, range.range, range.from, range.to]);
 

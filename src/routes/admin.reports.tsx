@@ -5,6 +5,7 @@ import { Building2, FileText, ShieldCheck, ShieldX, Store } from "lucide-react";
 import { DashboardHeader } from "@/components/DashboardShell";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { ReportKpis, type ReportKpi } from "@/components/reports/ReportKpis";
+import { ProductAnalyticsPanel } from "@/components/reports/ProductAnalyticsPanel";
 import { ReportsHeader } from "@/components/reports/ReportsHeader";
 import { ReportTable, type ReportColumn } from "@/components/reports/ReportTable";
 import { ReportTrendChart, type TrendPoint } from "@/components/reports/ReportTrendChart";
@@ -121,6 +122,7 @@ function AdminReportsPage() {
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="sales">Sales</TabsTrigger>
             <TabsTrigger value="businesses">Businesses</TabsTrigger>
+            <TabsTrigger value="product-analytics">Product analytics</TabsTrigger>
             <TabsTrigger value="payments">Payments</TabsTrigger>
           </TabsList>
 
@@ -132,6 +134,9 @@ function AdminReportsPage() {
           </TabsContent>
           <TabsContent value="businesses">
             <BusinessesTab range={applied} exportRef={exportRef} />
+          </TabsContent>
+          <TabsContent value="product-analytics">
+            <ProductAnalyticsPanel mode="platform" range={applied} exportRef={exportRef} />
           </TabsContent>
           <TabsContent value="payments">
             <PaymentsTab range={applied} exportRef={exportRef} />
