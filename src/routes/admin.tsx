@@ -39,7 +39,13 @@ import { DashboardHeader } from "@/components/DashboardShell";
 import { ActivityDetailSheet } from "@/components/admin/ActivityDetailSheet";
 import { ChangeBusinessTypeDialog } from "@/components/admin/ChangeBusinessTypeDialog";
 import { FacilityKindButton } from "@/components/admin/FacilityKindButton";
-import { businessKindLabel, isHospitalOrClinic, type FacilityKind } from "@/lib/business-kind";
+import { OtcLicencePanel } from "@/components/admin/OtcLicencePanel";
+import {
+  businessKindLabel,
+  isHospitalOrClinic,
+  isOtcSeller,
+  type FacilityKind,
+} from "@/lib/business-kind";
 import { ActivityTable } from "@/components/admin/ActivityTable";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { ExpiryGuardCard } from "@/components/admin/ExpiryGuardCard";
@@ -1022,7 +1028,7 @@ function BusinessCard({
             <div className="mt-1 text-xs text-muted-foreground">
               Owner: {ownerContact.fullName} | {ownerContact.phone}
             </div>
-            {biz.type === "pharmacy" && superintendentContact && (
+            {biz.type === "pharmacy" && !isOtcSeller(biz) && superintendentContact && (
               <div className="mt-1 text-xs text-muted-foreground">
                 Superintendent: {superintendentContact.fullName}
                 {biz.owner_is_superintendent ? " (same as owner)" : ""}
@@ -1036,6 +1042,12 @@ function BusinessCard({
             )}
           </div>
         </div>
+
+        {isOtcSeller(biz) && (
+          <div className="order-last w-full">
+            <OtcLicencePanel businessId={biz.id} licenceNumber={biz.license_number} />
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" size="sm" onClick={() => setShowViewDialog(true)}>
@@ -1244,7 +1256,7 @@ function BusinessCard({
               </div>
             </section>
 
-            {biz.type === "pharmacy" && superintendentContact && (
+            {biz.type === "pharmacy" && !isOtcSeller(biz) && superintendentContact && (
               <section className="space-y-4">
                 <div>
                   <h4 className="font-semibold">Superintendent pharmacist</h4>

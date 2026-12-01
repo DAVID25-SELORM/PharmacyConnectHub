@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Building2, Hospital, Store } from "lucide-react";
+import { Building2, Hospital, Pill, Store } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { GH_REGIONS } from "@/lib/format";
 import { formatGhanaPhone, isValidGhanaPhone, normalizeGhanaPhone } from "@/lib/ghana-phone";
+import { useOtcSignupAvailable } from "@/lib/otc";
 
 export const Route = createFileRoute("/add-business")({
   head: () => ({
@@ -73,9 +74,13 @@ function AddBusinessPage() {
   const navigate = useNavigate();
   const { loading, user, business, businesses, refresh, setActiveBusiness } = useSession();
   // A hospital or clinic buys like a pharmacy, so it is added with the pharmacy type.
-  const [kind, setKind] = useState<"pharmacy" | "hospital_clinic" | "wholesaler">("pharmacy");
+  const [kind, setKind] = useState<
+    "pharmacy" | "hospital_clinic" | "otc_medicine_seller" | "wholesaler"
+  >("pharmacy");
   const type = kind === "wholesaler" ? "wholesaler" : "pharmacy";
   const isFacility = kind === "hospital_clinic";
+  const isOtc = kind === "otc_medicine_seller";
+  const otcAvailable = useOtcSignupAvailable();
   const [form, setForm] = useState<Form>(emptyForm);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -104,7 +109,7 @@ function AddBusinessPage() {
       return toast.error("Enter a valid public business email");
     if (form.city.trim().length < 2) return toast.error("City is required");
 
-    const needsSuperintendent = type === "pharmacy" && !form.ownerIsSuperintendent;
+    const needsSuperintendent = type === "pharmacy" && !isOtc && !form.ownerIsSuperintendent;
     if (needsSuperintendent) {
       if (form.superName.trim().length < 2)
         return toast.error("Superintendent pharmacist name is required");
@@ -134,7 +139,7 @@ function AddBusinessPage() {
         _superintendent_email: needsSuperintendent ? form.superEmail.trim().toLowerCase() : null,
         // Only sent for a hospital or clinic, so other businesses can still be added before the
         // database update that introduces this argument is applied.
-        ...(isFacility ? { _facility_kind: "hospital_clinic" } : {}),
+        ...(isFacility || isOtc ? { _facility_kind: kind } : {}),
       });
 
       if (error) {
@@ -182,29 +187,36 @@ function AddBusinessPage() {
               {saveError}
             </p>
           )}
-          <div className="grid grid-cols-1 gap-2 rounded-xl bg-muted p-1 sm:grid-cols-3">
+          <div
+            className={`grid grid-cols-1 gap-2 rounded-xl bg-muted p-1 ${
+              otcAvailable ? "sm:grid-cols-2" : "sm:grid-cols-3"
+            }`}
+          >
             {(
               [
                 { value: "pharmacy", label: "Pharmacy", icon: Store },
                 { value: "hospital_clinic", label: "Hospital / clinic", icon: Hospital },
+                { value: "otc_medicine_seller", label: "OTC medicine seller", icon: Pill },
                 { value: "wholesaler", label: "Wholesaler", icon: Building2 },
               ] as const
-            ).map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setKind(option.value)}
-                aria-pressed={kind === option.value}
-                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
-                  kind === option.value
-                    ? "bg-surface text-foreground shadow-soft"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <option.icon className="h-4 w-4" />
-                {option.label}
-              </button>
-            ))}
+            )
+              .filter((option) => otcAvailable || option.value !== "otc_medicine_seller")
+              .map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setKind(option.value)}
+                  aria-pressed={kind === option.value}
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+                    kind === option.value
+                      ? "bg-surface text-foreground shadow-soft"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <option.icon className="h-4 w-4" />
+                  {option.label}
+                </button>
+              ))}
           </div>
 
           <form className="mt-6 space-y-4" onSubmit={onSubmit}>
@@ -214,7 +226,9 @@ function AddBusinessPage() {
                   {isPharmacy
                     ? isFacility
                       ? "Hospital / clinic name"
-                      : "Pharmacy name"
+                      : isOtc
+                        ? "OTC medicine shop name"
+                        : "Pharmacy name"
                     : "Wholesale company name"}
                 </Label>
                 <Input
@@ -227,7 +241,9 @@ function AddBusinessPage() {
               <div className="space-y-2">
                 <Label htmlFor="ab-license">
                   {isPharmacy
-                    ? "Pharmacy Council license #"
+                    ? isOtc
+                      ? "Pharmacy Council OTC medicine seller license #"
+                      : "Pharmacy Council license #"
                     : "Pharmacy Council license / business registration #"}
                 </Label>
                 <Input
@@ -316,7 +332,7 @@ function AddBusinessPage() {
               />
             </div>
 
-            {isPharmacy && (
+            {isPharmacy && !isOtc && (
               <div className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
                 <div className="flex items-start gap-3">
                   <Checkbox

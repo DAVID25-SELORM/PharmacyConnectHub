@@ -7,12 +7,14 @@ import {
   Landmark,
   LayoutDashboard,
   Lock,
+  Pill,
   ShieldCheck,
 } from "lucide-react";
 
 const ITEMS = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { to: "/admin/verification", label: "Verification", icon: ClipboardCheck, exact: false },
+  { to: "/admin/otc", label: "OTC medicines", icon: Pill, exact: false },
   { to: "/admin/activity", label: "Activity", icon: Activity, exact: false },
   { to: "/admin/reports", label: "Reports", icon: BarChart3, exact: false },
   { to: "/admin/payments", label: "Payments", icon: CreditCard, exact: false },

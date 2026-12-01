@@ -50,7 +50,7 @@ import {
   type NavIcon,
   type NavItem,
 } from "@/lib/app-nav";
-import { businessKindLabel, isHospitalOrClinic } from "@/lib/business-kind";
+import { businessKindLabel, isHospitalOrClinic, isOtcSeller } from "@/lib/business-kind";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -483,6 +483,7 @@ export function useActiveNavLabel(isPlatformAdmin: boolean) {
       staffRole: business?.staff_role,
       isPlatformAdmin,
       hasWorkspace: Boolean(business),
+      otcSeller: business ? isOtcSeller(business) : false,
     });
     return findActiveItem(groups, pathname, window.location.search, kind)?.label ?? null;
   }, [pathname, business, isPlatformAdmin]);
@@ -525,6 +526,7 @@ export function AppNavigation({
             staffRole: business?.staff_role,
             isPlatformAdmin,
             hasWorkspace: Boolean(business),
+            otcSeller: business ? isOtcSeller(business) : false,
           })
         : [],
     [kind, business, isPlatformAdmin],

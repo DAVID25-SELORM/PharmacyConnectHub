@@ -1,3 +1,5 @@
+import { isOtcSeller, type FacilityKind } from "@/lib/business-kind";
+
 export type ChecklistState = "done" | "current" | "todo" | "attention";
 
 export type ChecklistStep = {
@@ -9,6 +11,7 @@ export type ChecklistStep = {
 
 export type ChecklistBusiness = {
   type: "pharmacy" | "wholesaler";
+  facility_kind?: FacilityKind | null;
   name: string;
   license_number: string | null;
   phone: string | null;
@@ -63,7 +66,8 @@ export function buildVerificationChecklist(input: {
     });
   }
 
-  if (business.type === "pharmacy") {
+  // An OTC medicine seller has no superintendent pharmacist.
+  if (business.type === "pharmacy" && !isOtcSeller(business)) {
     const hasSuperintendent =
       business.owner_is_superintendent || filled(business.superintendent_name);
     steps.push({

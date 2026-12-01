@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Hospital, Loader2, Store } from "lucide-react";
+import { Hospital, Loader2, Pill, Store } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,20 +10,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { isHospitalOrClinic } from "@/lib/business-kind";
+import { facilityKindChanges, type FacilityKindChange } from "@/lib/business-kind";
 import { setFacilityKind, type BusinessType } from "@/lib/business-type-change";
+import type { FacilityKind } from "@/lib/business-kind";
 
 type Props = {
   businessId: string;
   businessName: string;
   currentType: BusinessType;
-  facilityKind: "hospital_clinic" | null | undefined;
+  facilityKind: FacilityKind | null | undefined;
   onChanged: () => void | Promise<void>;
 };
 
+const ICONS = { hospital_clinic: Hospital, otc_medicine_seller: Pill, pharmacy: Store } as const;
+
 /**
- * Admin-only. Marks a pharmacy-type business as a hospital or clinic (or back to a plain
- * pharmacy). It is a label: the business keeps its orders, stock and approval as they are.
+ * Admin-only. Changes which kind of buyer a pharmacy-type business is. A hospital or clinic is
+ * only a label; an OTC medicine seller is restricted to approved medicines.
  */
 export function FacilityKindButton({
   businessId,
@@ -32,19 +35,17 @@ export function FacilityKindButton({
   facilityKind,
   onChanged,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [change, setChange] = useState<FacilityKindChange | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (currentType !== "pharmacy") {
     return null;
   }
 
-  const isFacility = isHospitalOrClinic({ type: currentType, facility_kind: facilityKind });
-  const target = isFacility ? null : "hospital_clinic";
-
   const confirm = async () => {
+    if (!change) return;
     setBusy(true);
-    const { error } = await setFacilityKind(businessId, target);
+    const { error } = await setFacilityKind(businessId, change.target);
     setBusy(false);
 
     if (error) {
@@ -52,33 +53,31 @@ export function FacilityKindButton({
       return;
     }
 
-    toast.success(
-      target ? `${businessName} is now a hospital / clinic` : `${businessName} is now a pharmacy`,
-    );
-    setOpen(false);
+    toast.success(`${businessName} is now ${change.now}`);
+    setChange(null);
     await onChanged();
   };
 
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        {isFacility ? <Store className="h-4 w-4" /> : <Hospital className="h-4 w-4" />}
-        {isFacility ? "Mark as pharmacy" : "Mark as hospital / clinic"}
-      </Button>
+      {facilityKindChanges(facilityKind ?? null, businessName).map((option) => {
+        const Icon = ICONS[option.target ?? "pharmacy"];
+        return (
+          <Button key={option.button} variant="ghost" size="sm" onClick={() => setChange(option)}>
+            <Icon className="h-4 w-4" />
+            {option.button}
+          </Button>
+        );
+      })}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={change !== null} onOpenChange={(open) => !open && setChange(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {isFacility ? "Mark as a pharmacy?" : "Mark as a hospital / clinic?"}
-            </DialogTitle>
-            <DialogDescription>
-              {businessName} will be shown as a {isFacility ? "pharmacy" : "hospital / clinic"}. It
-              keeps its approval, orders, stock and RFQs. Only the label changes.
-            </DialogDescription>
+            <DialogTitle>{change?.title}</DialogTitle>
+            <DialogDescription>{change?.explanation}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>
+            <Button variant="outline" onClick={() => setChange(null)} disabled={busy}>
               Cancel
             </Button>
             <Button variant="hero" onClick={confirm} disabled={busy}>

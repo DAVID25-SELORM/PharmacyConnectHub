@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useSession, type Business } from "@/hooks/use-session";
-import { businessKindNoun } from "@/lib/business-kind";
+import { businessKindNoun, isOtcSeller } from "@/lib/business-kind";
 import { DashboardHeader } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,27 @@ const selectClass =
 
 export function EnterpriseRfqWorkspace() {
   const { business } = useSession();
-  return business ? <RfqWorkspace key={business.id} business={business} /> : null;
+  if (!business) return null;
+  if (isOtcSeller(business)) {
+    return (
+      <div className="min-h-screen bg-background">
+        <DashboardHeader subtitle="RFQ procurement" showNav />
+        <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+          <h1 className="text-2xl font-bold tracking-tight">
+            Quote requests are not available to your account
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            OTC medicine sellers order from the catalogue, which shows only the medicines approved
+            for them.
+          </p>
+          <Button asChild variant="hero" className="mt-5">
+            <Link to="/pharmacy">Browse the catalogue</Link>
+          </Button>
+        </main>
+      </div>
+    );
+  }
+  return <RfqWorkspace key={business.id} business={business} />;
 }
 
 function RfqWorkspace({ business }: { business: Business }) {

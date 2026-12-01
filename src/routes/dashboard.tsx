@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DashboardHeader, VerificationBanner } from "@/components/DashboardShell";
+import { OtcOrderingNotice } from "@/components/OtcOrderingNotice";
 import { PharmacyOverview } from "@/components/dashboard/PharmacyOverview";
 import { WholesalerOverview } from "@/components/dashboard/WholesalerOverview";
 import {
@@ -515,6 +516,7 @@ function WorkspaceDashboardContent() {
         </div>
 
         <VerificationBanner business={business} />
+        <OtcOrderingNotice business={business} />
 
         {snapshotNotice && (
           <Card className="mb-6 border-warning/30 bg-warning/5 p-4 text-sm text-muted-foreground">

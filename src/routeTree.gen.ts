@@ -29,6 +29,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WholesalerRouteImport } from './routes/wholesaler'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminBillingRouteImport } from './routes/admin.billing'
+import { Route as AdminOtcRouteImport } from './routes/admin.otc'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminPrivacyRouteImport } from './routes/admin.privacy'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
@@ -149,6 +150,11 @@ const AdminBillingRoute = AdminBillingRouteImport.update({
   path: '/billing',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOtcRoute = AdminOtcRouteImport.update({
+  id: '/otc',
+  path: '/otc',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
@@ -266,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/wholesaler': typeof WholesalerRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/billing': typeof AdminBillingRoute
+  '/admin/otc': typeof AdminOtcRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/privacy': typeof AdminPrivacyRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -307,6 +314,7 @@ export interface FileRoutesByTo {
   '/wholesaler': typeof WholesalerRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/billing': typeof AdminBillingRoute
+  '/admin/otc': typeof AdminOtcRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/privacy': typeof AdminPrivacyRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -349,6 +357,7 @@ export interface FileRoutesById {
   '/wholesaler': typeof WholesalerRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/billing': typeof AdminBillingRoute
+  '/admin/otc': typeof AdminOtcRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/privacy': typeof AdminPrivacyRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -392,6 +401,7 @@ export interface FileRouteTypes {
     | '/wholesaler'
     | '/admin/activity'
     | '/admin/billing'
+    | '/admin/otc'
     | '/admin/payments'
     | '/admin/privacy'
     | '/admin/reports'
@@ -433,6 +443,7 @@ export interface FileRouteTypes {
     | '/wholesaler'
     | '/admin/activity'
     | '/admin/billing'
+    | '/admin/otc'
     | '/admin/payments'
     | '/admin/privacy'
     | '/admin/reports'
@@ -474,6 +485,7 @@ export interface FileRouteTypes {
     | '/wholesaler'
     | '/admin/activity'
     | '/admin/billing'
+    | '/admin/otc'
     | '/admin/payments'
     | '/admin/privacy'
     | '/admin/reports'
@@ -672,6 +684,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminBillingRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/otc': {
+      id: '/admin/otc'
+      path: '/otc'
+      fullPath: '/admin/otc'
+      preLoaderRoute: typeof AdminOtcRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/payments': {
       id: '/admin/payments'
       path: '/payments'
@@ -811,6 +830,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
   AdminBillingRoute: typeof AdminBillingRoute
+  AdminOtcRoute: typeof AdminOtcRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminPrivacyRoute: typeof AdminPrivacyRoute
   AdminReportsRoute: typeof AdminReportsRoute
@@ -821,6 +841,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
   AdminBillingRoute: AdminBillingRoute,
+  AdminOtcRoute: AdminOtcRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminPrivacyRoute: AdminPrivacyRoute,
   AdminReportsRoute: AdminReportsRoute,
