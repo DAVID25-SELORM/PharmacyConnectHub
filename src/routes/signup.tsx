@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Building2, CheckCircle, Hospital, Store } from "lucide-react";
+import { Building2, CheckCircle, Hospital, Pill, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +22,7 @@ import { GH_REGIONS } from "@/lib/format";
 import { formatGhanaPhone } from "@/lib/ghana-phone";
 import { getSignupSchema, type SignupForm } from "@/lib/signup-validation";
 import { buildSignupPayload } from "@/lib/signup-payload";
+import { useOtcSignupAvailable } from "@/lib/otc";
 import { getAppUrl } from "@/lib/site-url";
 import { consentMetadata } from "@/lib/privacy";
 
@@ -40,10 +41,14 @@ type TextField = keyof SignupForm;
 function SignupPage() {
   const navigate = useNavigate();
   // A hospital or clinic buys like a pharmacy, so it signs up with the pharmacy role.
-  const [kind, setKind] = useState<"pharmacy" | "hospital_clinic" | "wholesaler">("pharmacy");
+  const [kind, setKind] = useState<
+    "pharmacy" | "hospital_clinic" | "otc_medicine_seller" | "wholesaler"
+  >("pharmacy");
   const role = kind === "wholesaler" ? "wholesaler" : "pharmacy";
   const isFacility = kind === "hospital_clinic";
-  const buyerName = isFacility ? "Hospital / clinic" : "Pharmacy";
+  const isOtc = kind === "otc_medicine_seller";
+  const otcAvailable = useOtcSignupAvailable();
+  const buyerName = isOtc ? "OTC medicine shop" : isFacility ? "Hospital / clinic" : "Pharmacy";
   const [form, setForm] = useState<SignupForm>({
     ownerFullName: "",
     ownerPhone: "",
@@ -109,7 +114,10 @@ function SignupPage() {
       return;
     }
 
-    const parsed = getSignupSchema(role).safeParse(form);
+    // An OTC medicine seller has no superintendent pharmacist, so those fields are hidden.
+    const parsed = getSignupSchema(role).safeParse(
+      isOtc ? { ...form, ownerIsSuperintendent: true } : form,
+    );
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const field = String(issue?.path[0] ?? "");
@@ -127,7 +135,7 @@ function SignupPage() {
       const signupPayload = buildSignupPayload(
         parsed.data,
         role,
-        isFacility ? "hospital_clinic" : null,
+        kind === "hospital_clinic" || kind === "otc_medicine_seller" ? kind : null,
       );
 
       const { data, error } = await supabase.auth.signUp({
@@ -204,29 +212,42 @@ function SignupPage() {
               public, while owner and superintendent contacts stay internal.
             </p>
 
-            <div className="mt-6 grid grid-cols-1 gap-2 rounded-xl bg-muted p-1 sm:grid-cols-3">
+            <div
+              className={`mt-6 grid grid-cols-1 gap-2 rounded-xl bg-muted p-1 ${
+                otcAvailable ? "sm:grid-cols-2 md:grid-cols-4" : "sm:grid-cols-3"
+              }`}
+            >
               {(
                 [
                   { value: "pharmacy", label: "Pharmacy", icon: Store },
                   { value: "hospital_clinic", label: "Hospital / clinic", icon: Hospital },
+                  { value: "otc_medicine_seller", label: "OTC medicine seller", icon: Pill },
                   { value: "wholesaler", label: "Wholesaler", icon: Building2 },
                 ] as const
-              ).map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setKind(option.value)}
-                  aria-pressed={kind === option.value}
-                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
-                    kind === option.value
-                      ? "bg-surface text-foreground shadow-soft"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <option.icon className="h-4 w-4" /> {option.label}
-                </button>
-              ))}
+              )
+                .filter((option) => otcAvailable || option.value !== "otc_medicine_seller")
+                .map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setKind(option.value)}
+                    aria-pressed={kind === option.value}
+                    className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+                      kind === option.value
+                        ? "bg-surface text-foreground shadow-soft"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <option.icon className="h-4 w-4" /> {option.label}
+                  </button>
+                ))}
             </div>
+            {isOtc && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                OTC medicine sellers can order only medicines approved for them, after a platform
+                admin has verified the licence.
+              </p>
+            )}
 
             <form className="mt-6 space-y-6" onSubmit={onSubmit}>
               <section className="space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-5">
@@ -299,7 +320,9 @@ function SignupPage() {
                       {role === "pharmacy"
                         ? isFacility
                           ? "Pharmacy Council license # (of the pharmacy or dispensary)"
-                          : "Pharmacy Council license #"
+                          : isOtc
+                            ? "Pharmacy Council OTC medicine seller license #"
+                            : "Pharmacy Council license #"
                         : "Pharmacy Council license / business registration #"}
                     </Label>
                     <Input
@@ -373,7 +396,7 @@ function SignupPage() {
                 </div>
               </section>
 
-              {role === "pharmacy" && (
+              {role === "pharmacy" && !isOtc && (
                 <section className="space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-5">
                   <div>
                     <h2 className="font-display text-lg font-semibold">

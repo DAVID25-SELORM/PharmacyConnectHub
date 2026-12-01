@@ -30,7 +30,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { enableWebPush } from "@/lib/web-push";
 import { toast } from "sonner";
 import { useSession, type Business } from "@/hooks/use-session";
-import { businessKindLabel, isHospitalOrClinic, licenceUploadPrompt } from "@/lib/business-kind";
+import {
+  businessKindLabel,
+  isHospitalOrClinic,
+  isOtcSeller,
+  licenceUploadPrompt,
+} from "@/lib/business-kind";
 import { AppNavigation, useActiveNavLabel, useHasAppNavigation } from "@/components/AppNavigation";
 import {
   NOTIFICATIONS_CHANGED_EVENT,
@@ -272,7 +277,17 @@ export function DashboardHeader({
             Icon: Hospital,
             className: "border-emerald-200 bg-emerald-100 text-emerald-800",
           }
-        : { label: "Pharmacy", Icon: Pill, className: "border-blue-200 bg-blue-100 text-blue-800" }
+        : isOtcSeller(business)
+          ? {
+              label: businessKindLabel(business),
+              Icon: Pill,
+              className: "border-amber-300 bg-amber-100 text-amber-900",
+            }
+          : {
+              label: "Pharmacy",
+              Icon: Pill,
+              className: "border-blue-200 bg-blue-100 text-blue-800",
+            }
     : null;
   // The switcher stays available without the full nav so a user stuck on a pending
   // workspace's onboarding page can still switch to an approved one.

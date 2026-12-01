@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight, ExternalLink, Search } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardHeader } from "@/components/DashboardShell";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { OtcLicencePanel } from "@/components/admin/OtcLicencePanel";
+import { businessKindLabel, type FacilityKind } from "@/lib/business-kind";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,12 +45,22 @@ type DocRow = EvidenceDocument;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const rpc = (name: string, args: Record<string, unknown>) => (supabase as any).rpc(name, args);
 
+/** "Pharmacy", "Hospital / clinic", "OTC medicine seller" or "Wholesaler". */
+function queueKind(row: QueueRow, kinds: Record<string, FacilityKind | null>) {
+  return businessKindLabel({
+    type: row.business_type as "pharmacy" | "wholesaler",
+    facility_kind: kinds[row.business_id] ?? null,
+  });
+}
+
 function ReviewDialog({
   row,
+  kinds,
   onClose,
   onDone,
 }: {
   row: QueueRow | null;
+  kinds: Record<string, FacilityKind | null>;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -133,7 +145,7 @@ function ReviewDialog({
         <DialogHeader>
           <DialogTitle>{row?.business_name}</DialogTitle>
           <DialogDescription>
-            {row?.business_type} ·{" "}
+            {row ? queueKind(row, kinds) : ""} ·{" "}
             {[row?.city, row?.region].filter(Boolean).join(", ") || "Location not set"} · Licence{" "}
             {row?.license_number || "—"}
           </DialogDescription>
@@ -141,6 +153,10 @@ function ReviewDialog({
 
         {row && (
           <>
+            {kinds[row.business_id] === "otc_medicine_seller" && (
+              <OtcLicencePanel businessId={row.business_id} licenceNumber={row.license_number} />
+            )}
+
             <div className="text-sm">
               <div className="font-medium">
                 Documents: {row.docs_uploaded} of {row.docs_required} required
@@ -235,6 +251,9 @@ function VerificationQueuePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reviewing, setReviewing] = useState<QueueRow | null>(null);
+  // The queue function reports only pharmacy or wholesaler, so the kind of buyer is read here.
+  const [kinds, setKinds] = useState<Record<string, FacilityKind | null>>({});
+  const [kindsError, setKindsError] = useState(false);
 
   useEffect(() => setPage(0), [debounced]);
 
@@ -252,6 +271,25 @@ function VerificationQueuePage() {
     if (rpcError) setError(true);
     else {
       const list = Array.isArray(data) ? (data as QueueRow[]) : [];
+      let found: Record<string, FacilityKind | null> = {};
+      let lookupFailed = false;
+      if (list.length > 0) {
+        const lookup = await supabase
+          .from("businesses")
+          .select("*")
+          .in(
+            "id",
+            list.map((item) => item.business_id),
+          );
+        lookupFailed = Boolean(lookup.error);
+        found = Object.fromEntries(
+          (
+            (lookup.data ?? []) as unknown as Array<{ id: string; facility_kind?: FacilityKind }>
+          ).map((item) => [item.id, item.facility_kind ?? null]),
+        );
+      }
+      setKinds(found);
+      setKindsError(lookupFailed);
       setRows(list);
       if (list[0]) setSummary(list[0]);
     }
@@ -360,6 +398,13 @@ function VerificationQueuePage() {
           ))}
         </div>
 
+        {kindsError && (
+          <p role="alert" className="text-sm text-destructive">
+            Could not check which applicants are hospitals, clinics or OTC medicine sellers. Reload
+            before approving anyone.
+          </p>
+        )}
+
         {loading ? (
           <div className="space-y-2" role="status" aria-label="Loading queue">
             <Skeleton className="h-14 w-full" />
@@ -429,7 +474,7 @@ function VerificationQueuePage() {
                           {row.license_number ? ` · ${row.license_number}` : ""}
                         </div>
                       </td>
-                      <td className="p-3 capitalize">{row.business_type}</td>
+                      <td className="p-3">{queueKind(row, kinds)}</td>
                       <td className="p-3 whitespace-nowrap">
                         {formatReportDate(row.submitted_at)}
                       </td>
@@ -495,6 +540,7 @@ function VerificationQueuePage() {
 
         <ReviewDialog
           row={reviewing}
+          kinds={kinds}
           onClose={() => setReviewing(null)}
           onDone={() => void load()}
         />

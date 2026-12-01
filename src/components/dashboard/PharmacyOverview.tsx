@@ -33,6 +33,7 @@ import {
   type RfqLite,
 } from "@/lib/dashboard";
 import { formatGHS } from "@/lib/format";
+import { isOtcSeller } from "@/lib/business-kind";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -62,7 +63,9 @@ export function PharmacyOverview({
   awaitingReceipts: number;
   recentOrders: React.ReactNode;
 }) {
-  const access = pharmacyDashboardAccess(business.staff_role);
+  const roleAccess = pharmacyDashboardAccess(business.staff_role);
+  // OTC medicine sellers cannot send quote requests, so nothing about RFQs is shown or requested.
+  const access = { ...roleAccess, rfq: roleAccess.rfq && !isOtcSeller(business) };
   const [spend, setSpend] = useState<Section<Spend>>(loading);
   const [credit, setCredit] = useState<Section<AccountingOverview>>(loading);
   const [rfqs, setRfqs] = useState<Section<RfqData>>(loading);

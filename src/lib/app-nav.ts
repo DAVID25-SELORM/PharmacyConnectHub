@@ -53,6 +53,8 @@ export type NavContext = {
   kind: "wholesaler" | "pharmacy" | "admin";
   staffRole?: string;
   isPlatformAdmin: boolean;
+  /** OTC medicine sellers cannot send quote requests, so the menu leaves RFQs out. */
+  otcSeller?: boolean;
   /** Admin area users who also have a business get a way back to it. */
   hasWorkspace?: boolean;
 };
@@ -236,7 +238,7 @@ function pharmacyGroups(ctx: NavContext): NavGroup[] {
   const canSeeContacts = role === "owner" || role === "manager";
 
   const ws = "/pharmacy";
-  return present([
+  const groups = present([
     group("overview", "Overview", [
       { id: "dashboard", label: "Dashboard", icon: "dashboard", to: "/dashboard" },
     ]),
@@ -315,6 +317,11 @@ function pharmacyGroups(ctx: NavContext): NavGroup[] {
     ),
     group("account", "Account", accountItems(ctx)),
   ]);
+  if (!ctx.otcSeller) return groups;
+  return groups.map((entry) => ({
+    ...entry,
+    items: entry.items.filter((item) => item.id !== "rfqs"),
+  }));
 }
 
 function adminGroups(ctx: NavContext): NavGroup[] {
@@ -327,6 +334,13 @@ function adminGroups(ctx: NavContext): NavGroup[] {
         short: "Verification",
         icon: "verification",
         to: "/admin/verification",
+      },
+      {
+        id: "otc",
+        label: "OTC medicines",
+        short: "OTC",
+        icon: "products",
+        to: "/admin/otc",
       },
     ]),
     group("platform", "Platform", [

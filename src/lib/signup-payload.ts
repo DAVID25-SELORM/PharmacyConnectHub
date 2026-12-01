@@ -55,10 +55,12 @@ export function buildSignupPayload(
   email: string;
   metadata: SignupMetadata;
 } {
+  const ownerIsSuperintendent =
+    facilityKind === "otc_medicine_seller" ? true : form.ownerIsSuperintendent;
   const superintendentDetails = {
-    email: form.ownerIsSuperintendent ? form.ownerEmail : form.superintendentEmail,
-    name: form.ownerIsSuperintendent ? form.ownerFullName : form.superintendentName,
-    phone: form.ownerIsSuperintendent ? form.ownerPhone : form.superintendentPhone,
+    email: ownerIsSuperintendent ? form.ownerEmail : form.superintendentEmail,
+    name: ownerIsSuperintendent ? form.ownerFullName : form.superintendentName,
+    phone: ownerIsSuperintendent ? form.ownerPhone : form.superintendentPhone,
   };
 
   return {
@@ -77,7 +79,7 @@ export function buildSignupPayload(
       gps_address: form.gpsAddress.trim() || null,
       location_description: form.locationDescription.trim() || null,
       working_hours: form.workingHours.trim() || null,
-      owner_is_superintendent: role === "pharmacy" ? form.ownerIsSuperintendent : true,
+      owner_is_superintendent: role === "pharmacy" ? ownerIsSuperintendent : true,
       superintendent_name: role === "pharmacy" ? superintendentDetails.name.trim() : null,
       superintendent_phone:
         role === "pharmacy" ? normalizeGhanaPhone(superintendentDetails.phone) : null,

@@ -65,6 +65,7 @@ import {
 import { OnlinePaymentPanel } from "@/components/orders/OnlinePaymentPanel";
 import { BillingPanel } from "@/components/billing/BillingPanel";
 import { DashboardHeader, VerificationBanner } from "@/components/DashboardShell";
+import { OtcOrderingNotice } from "@/components/OtcOrderingNotice";
 import { StatusBadge, PaymentBadge, OrderTimeline } from "@/components/order-status";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { OrderPrintActions } from "@/components/order-print";
@@ -1000,6 +1001,7 @@ function PharmacyDashboardContent() {
         </div>
 
         <VerificationBanner business={business} />
+        <OtcOrderingNotice business={business} />
 
         <RequestReturnDialog
           order={returnOrder}

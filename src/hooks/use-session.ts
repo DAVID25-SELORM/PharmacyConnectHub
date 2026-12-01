@@ -10,8 +10,8 @@ export type BusinessStaffRole =
 export type Business = {
   id: string;
   type: "pharmacy" | "wholesaler";
-  /** "hospital_clinic" for a hospital or clinic (type stays "pharmacy"); null otherwise. */
-  facility_kind?: "hospital_clinic" | null;
+  /** Which kind of buyer a pharmacy-type business is; null for an ordinary pharmacy. */
+  facility_kind?: "hospital_clinic" | "otc_medicine_seller" | null;
   name: string;
   license_number: string | null;
   owner_is_superintendent: boolean;
