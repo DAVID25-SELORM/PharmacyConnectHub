@@ -166,3 +166,72 @@ export function otcLicenceState(
   if (licence.licence_number !== (currentNumber ?? "").trim()) return "number_changed";
   return licence.expires_on < today ? "expired" : "current";
 }
+
+export type OtcExclusionReason = "antibiotic" | "prescription_only";
+
+export const OTC_EXCLUSION_REASON_LABEL: Record<OtcExclusionReason, string> = {
+  antibiotic: "Antibiotic",
+  prescription_only: "Prescription-only",
+};
+
+export type OtcExcludedTerm = { term: string; reason: OtcExclusionReason; added_at: string };
+
+export type OtcExclusionPreview = {
+  term: string;
+  /** Products whose name, brand or category contains the word. */
+  products: number;
+  /** Of those, how many are approved today (adding the word withdraws them). */
+  approved: number;
+  already_listed: boolean;
+};
+
+/** The same clean-up the database applies: lower case, no outer spaces, one space between words. */
+export function normalizeExclusionTerm(input: string) {
+  return input.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** Why a word cannot go on the list, or null. The database enforces the same rules. */
+export function exclusionTermError(term: string): string | null {
+  if (term.length < 4) return "Use at least 4 letters.";
+  if (term.length > 60 || !/^[a-z0-9][a-z0-9 -]*[a-z0-9]$/.test(term)) {
+    return "Use letters, numbers, spaces and hyphens only (up to 60 characters).";
+  }
+  return null;
+}
+
+/** Admin only. */
+export async function listOtcExcludedTerms(): Promise<OtcExcludedTerm[]> {
+  const { data, error } = await db()
+    .from("otc_excluded_terms")
+    .select("term, reason, added_at")
+    .order("term", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as OtcExcludedTerm[];
+}
+
+export async function previewOtcExclusionTerm(term: string) {
+  const { data, error } = await db().rpc("admin_preview_otc_exclusion_term", { p_term: term });
+  return {
+    preview: (data as OtcExclusionPreview | null) ?? null,
+    error: (error?.message as string | undefined) ?? null,
+  };
+}
+
+export async function addOtcExcludedTerm(term: string, reason: OtcExclusionReason) {
+  const { data, error } = await db().rpc("admin_add_otc_excluded_term", {
+    p_term: term,
+    p_reason: reason,
+  });
+  return {
+    withdrawn: Number((data as { withdrawn?: number } | null)?.withdrawn) || 0,
+    error: (error?.message as string | undefined) ?? null,
+  };
+}
+
+export async function removeOtcExcludedTerm(term: string, note: string) {
+  const { error } = await db().rpc("admin_remove_otc_excluded_term", {
+    p_term: term,
+    p_note: note.trim(),
+  });
+  return { error: (error?.message as string | undefined) ?? null };
+}

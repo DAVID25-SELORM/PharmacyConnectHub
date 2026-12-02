@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardHeader } from "@/components/DashboardShell";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { OtcExclusionWords } from "@/components/admin/OtcExclusionWords";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -193,6 +194,7 @@ function OtcMedicinesPage() {
           >
             Withdraw approval
           </Button>
+          <OtcExclusionWords onChanged={() => void load()} />
         </div>
 
         {loading ? (
