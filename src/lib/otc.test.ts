@@ -9,7 +9,7 @@ import {
   pharmacyLicenceLabel,
 } from "@/lib/business-kind";
 import { buildVerificationChecklist } from "@/lib/onboarding-checklist";
-import { formatDay, otcLicenceState, otcNotice } from "@/lib/otc";
+import { formatDay, otcLicenceState, otcNotice, otcRowSelectable } from "@/lib/otc";
 import { buildSignupPayload } from "@/lib/signup-payload";
 
 const otc = { type: "pharmacy", facility_kind: "otc_medicine_seller" } as const;
@@ -155,5 +155,25 @@ describe("OTC sign-up", () => {
     expect(metadata.role).toBe("pharmacy");
     expect(metadata.owner_is_superintendent).toBe(true);
     expect(metadata.superintendent_name).toBe("Test Owner");
+  });
+});
+
+describe("excluded products on the OTC approval screen", () => {
+  it("cannot be selected for approval", () => {
+    expect(otcRowSelectable({ excluded_reason: "an antibiotic", approved_at: null })).toBe(false);
+    expect(
+      otcRowSelectable({ excluded_reason: "a prescription-only medicine", approved_at: null }),
+    ).toBe(false);
+  });
+
+  it("leaves ordinary products selectable", () => {
+    expect(otcRowSelectable({ excluded_reason: null, approved_at: null })).toBe(true);
+    expect(otcRowSelectable({ approved_at: null })).toBe(true);
+  });
+
+  it("keeps an approved product selectable so its approval can be withdrawn", () => {
+    expect(
+      otcRowSelectable({ excluded_reason: "an antibiotic", approved_at: "2026-12-02T09:00:00Z" }),
+    ).toBe(true);
   });
 });
