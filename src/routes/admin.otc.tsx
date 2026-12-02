@@ -23,6 +23,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   formatDay,
   listOtcProducts,
+  otcRowSelectable,
   setOtcProducts,
   type OtcFilter,
   type OtcProductPage,
@@ -82,9 +83,10 @@ function OtcMedicinesPage() {
   }, [load]);
 
   const rows = data?.rows ?? [];
-  const chosen = rows.filter((row) => selected.has(row.id));
+  const selectableRows = rows.filter(otcRowSelectable);
+  const chosen = selectableRows.filter((row) => selected.has(row.id));
   const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
-  const allChosen = rows.length > 0 && chosen.length === rows.length;
+  const allChosen = selectableRows.length > 0 && chosen.length === selectableRows.length;
 
   const toggle = (id: string, on: boolean) =>
     setSelected((current) => {
@@ -132,6 +134,11 @@ function OtcMedicinesPage() {
             OTC medicine sellers can see and order only the products approved here. Nothing is
             approved until you approve it. Have a pharmacist check each product against the current
             Pharmacy Council and FDA classification before approving it.
+          </p>
+          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+            Antibiotics and prescription-only medicines cannot be approved. The system blocks
+            products it recognises as either from their name, brand or category, but it cannot
+            recognise every product, so a pharmacist must still check each one.
           </p>
           {data && (
             <p className="mt-2 text-sm font-medium" data-testid="otc-approved-total">
@@ -221,7 +228,9 @@ function OtcMedicinesPage() {
                       aria-label="Select every product on this page"
                       checked={allChosen}
                       onCheckedChange={(on) =>
-                        setSelected(on === true ? new Set(rows.map((row) => row.id)) : new Set())
+                        setSelected(
+                          on === true ? new Set(selectableRows.map((row) => row.id)) : new Set(),
+                        )
                       }
                     />
                   </th>
@@ -246,6 +255,7 @@ function OtcMedicinesPage() {
                       <Checkbox
                         aria-label={`Select ${row.name} from ${row.wholesaler_name}`}
                         checked={selected.has(row.id)}
+                        disabled={!otcRowSelectable(row)}
                         onCheckedChange={(on) => toggle(row.id, on === true)}
                       />
                     </td>
@@ -268,6 +278,18 @@ function OtcMedicinesPage() {
                           </Badge>
                           <div className="mt-1 max-w-xs text-xs text-muted-foreground">
                             {formatDay(row.approved_at.slice(0, 10))}: {row.basis}
+                          </div>
+                        </>
+                      ) : row.excluded_reason ? (
+                        <>
+                          <Badge variant="outline" className="border-amber-300 text-amber-900">
+                            Cannot be approved
+                          </Badge>
+                          <div
+                            className="mt-1 max-w-xs text-xs text-muted-foreground"
+                            data-testid="otc-excluded-reason"
+                          >
+                            Looks like {row.excluded_reason}.
                           </div>
                         </>
                       ) : (

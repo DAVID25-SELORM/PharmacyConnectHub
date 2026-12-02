@@ -92,9 +92,20 @@ export type OtcProductRow = {
   wholesaler_name: string;
   basis: string | null;
   approved_at: string | null;
+  /** Why the database refuses to approve this product ("an antibiotic"), or null. */
+  excluded_reason?: string | null;
 };
 
 export type OtcProductPage = { total: number; approved_total: number; rows: OtcProductRow[] };
+
+/**
+ * Antibiotics and prescription-only medicines cannot be approved for OTC medicine sellers. The
+ * database refuses them; this only lets the screen leave them unselectable. An approved product is
+ * always selectable so that its approval can be withdrawn.
+ */
+export function otcRowSelectable(row: Pick<OtcProductRow, "excluded_reason" | "approved_at">) {
+  return !row.excluded_reason || Boolean(row.approved_at);
+}
 
 export type OtcFilter = "all" | "approved" | "not_approved";
 
