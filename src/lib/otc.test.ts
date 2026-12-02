@@ -9,7 +9,14 @@ import {
   pharmacyLicenceLabel,
 } from "@/lib/business-kind";
 import { buildVerificationChecklist } from "@/lib/onboarding-checklist";
-import { formatDay, otcLicenceState, otcNotice, otcRowSelectable } from "@/lib/otc";
+import {
+  exclusionTermError,
+  formatDay,
+  normalizeExclusionTerm,
+  otcLicenceState,
+  otcNotice,
+  otcRowSelectable,
+} from "@/lib/otc";
 import { buildSignupPayload } from "@/lib/signup-payload";
 
 const otc = { type: "pharmacy", facility_kind: "otc_medicine_seller" } as const;
@@ -175,5 +182,21 @@ describe("excluded products on the OTC approval screen", () => {
     expect(
       otcRowSelectable({ excluded_reason: "an antibiotic", approved_at: "2026-12-02T09:00:00Z" }),
     ).toBe(true);
+  });
+});
+
+describe("OTC exclusion words", () => {
+  it("cleans a word the way the database does", () => {
+    expect(normalizeExclusionTerm("  Zinc   SULFATE ")).toBe("zinc sulfate");
+  });
+
+  it("accepts letters, numbers, spaces and hyphens, 4 to 60 characters", () => {
+    expect(exclusionTermError("insulin")).toBeNull();
+    expect(exclusionTermError("co-trimoxazole")).toBeNull();
+    expect(exclusionTermError("iv fluid")).toBeNull();
+    expect(exclusionTermError("abc")).toBe("Use at least 4 letters.");
+    expect(exclusionTermError("bad;word")).toContain("letters, numbers");
+    expect(exclusionTermError("-leading")).toContain("letters, numbers");
+    expect(exclusionTermError("a".repeat(61))).toContain("up to 60");
   });
 });
