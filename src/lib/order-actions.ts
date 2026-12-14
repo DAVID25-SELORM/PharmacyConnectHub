@@ -14,6 +14,9 @@ type CreateMarketplaceOrdersInput = {
   /** Payment method per wholesaler id (cod, credit, bank_transfer, momo, cheque, other). Omitted =
    * cash on delivery, or credit for the wholesalers in creditWholesalerIds. */
   settlementMethods?: Record<string, string>;
+  /** Cancelled orders this checkout sends again (called back or cancelled by the wholesaler), so the new
+   * order from the same wholesaler is linked to the one it replaces. */
+  revisedOrderIds?: string[];
 };
 
 export type AwaitingPaymentOrder = {

@@ -1,3 +1,4 @@
+import { loadOrderRevisions, OrderRevisionNote, type OrderRevisionInfo } from "@/components/orders/OrderRevisionNote";
 import { WorkspaceGate } from "@/components/WorkspaceGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -165,6 +166,8 @@ type OrderRow = {
     base_unit_price_ghs?: number | null;
     purchase_category?: PurchaseCategory | null;
   }[];
+  /** Called back by the buyer, or a revised order replacing an earlier one. */
+  revision?: OrderRevisionInfo;
 };
 
 function WholesalerDashboardContent() {
@@ -234,8 +237,20 @@ function WholesalerDashboardContent() {
       .eq("wholesaler_id", business.id)
       .order("created_at", { ascending: false });
     const rows = (data as unknown as OrderRow[]) ?? [];
-    const supply = await loadOrderSupply(rows.map((row) => row.id));
-    setOrders(rows.map((row) => withSupply(row, supply)));
+    const [supply, revisions] = await Promise.all([
+      loadOrderSupply(rows.map((row) => row.id)),
+      loadOrderRevisions(
+        rows.map((row) => ({
+          id: row.id,
+          order_items: row.order_items.map((item) => ({
+            product_id: item.product_id ?? item.product_name,
+            product_name: item.product_name,
+            quantity: Number(item.quantity),
+          })),
+        })),
+      ),
+    ]);
+    setOrders(rows.map((row) => ({ ...withSupply(row, supply), revision: revisions[row.id] })));
   });
 
   useEffect(() => {
@@ -739,6 +754,7 @@ function OrdersInbox({
                     · {o.pharmacy?.city ?? ""} · {timeAgo(o.created_at)}
                   </span>
                 </div>
+                <OrderRevisionNote info={o.revision} />
               </div>
               <div className="text-right">
                 <div className="font-display text-xl font-bold">{formatGHS(shownTotal(o))}</div>

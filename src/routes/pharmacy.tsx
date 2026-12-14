@@ -103,6 +103,7 @@ import {
 } from "@/lib/settlement";
 import {
   CHECKOUT_CATEGORIES,
+  ITEM_PURCHASE_CATEGORIES,
   purchaseCategoryBadgeClass,
   purchaseCategoryLabel,
   purchaseCategoryLabels,
@@ -121,6 +122,14 @@ import {
 } from "@/components/pharmacy/SettlementChangeDialog";
 import { SavedCartsMenu } from "@/components/pharmacy/SavedCartsMenu";
 import { useSavedCarts, type SavedCartsApi } from "@/hooks/use-saved-carts";
+import { useOrderDrafts, type OrderDraft } from "@/hooks/use-order-drafts";
+import { OrderDraftsPanel, RecallOrderButton } from "@/components/pharmacy/OrderDraftsPanel";
+import {
+  readCartRevisions,
+  revisedOrderIdsFor,
+  revisionStorageKey,
+  type CartRevisions,
+} from "@/lib/order-revision";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { AddToListMenu } from "@/components/pharmacy/AddToListMenu";
 import { ReorderListsView } from "@/components/pharmacy/ReorderListsView";
@@ -769,6 +778,14 @@ function PharmacyDashboardContent() {
     }
     setPlacing(true);
     try {
+      const wholesalersInCart = [
+        ...new Set(
+          cart
+            .map((item) => productMap[item.productId]?.wholesaler_id)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ];
+      const revisedOrderIds = revisedOrderIdsFor(revisions, wholesalersInCart);
       const result = await createMarketplaceOrders({
         pharmacyId: business.id,
         items: cart.map((item) => ({
@@ -778,7 +795,13 @@ function PharmacyDashboardContent() {
         })),
         creditWholesalerIds,
         settlementMethods,
+        ...(revisedOrderIds.length > 0 ? { revisedOrderIds } : {}),
       });
+      if (Object.keys(revisions).length > 0) {
+        setRevisions({});
+        setRevisionCategories({});
+        void orderDrafts.reload();
+      }
 
       let procurementNote = "";
       if (result.orderCount > 1) {
@@ -839,6 +862,111 @@ function PharmacyDashboardContent() {
   // tab or a different device. Loaded once when the catalogue is ready; synced back (debounced)
   // whenever the cart changes. An empty cart clears the stored draft (see save_draft_cart).
   const savedCarts = useSavedCarts(businessId);
+  const orderDrafts = useOrderDrafts(businessId);
+  // Orders being changed in the cart (wholesaler id -> the order the new one replaces), kept in this browser.
+  const [revisions, setRevisionsState] = useState<CartRevisions>({});
+  const [revisionCategories, setRevisionCategories] = useState<
+    Record<string, ItemPurchaseCategory>
+  >({});
+  useEffect(() => {
+    if (!businessId || typeof window === "undefined") return;
+    setRevisionsState(
+      readCartRevisions(window.localStorage.getItem(revisionStorageKey(businessId))),
+    );
+  }, [businessId]);
+  const setRevisions = (next: CartRevisions) => {
+    setRevisionsState(next);
+    if (!businessId || typeof window === "undefined") return;
+    if (Object.keys(next).length === 0)
+      window.localStorage.removeItem(revisionStorageKey(businessId));
+    else window.localStorage.setItem(revisionStorageKey(businessId), JSON.stringify(next));
+  };
+
+  const openDraftInCart = async (draft: OrderDraft) => {
+    const current = revisions[draft.wholesaler_id];
+    if (current && current.orderId !== draft.source_order_id) {
+      toast.error(
+        `You are already changing order ${current.orderNumber} from ${draft.wholesaler_name}. Place it or remove its items from the cart first.`,
+      );
+      return;
+    }
+    const productIds = draft.items.map((item) => item.product_id);
+    const client = supabase as unknown as LooseRpcClient;
+    const { data, error } = await client.rpc("marketplace_offers_by_ids", {
+      p_product_ids: productIds,
+    });
+    if (error) {
+      toast.error("We couldn't load this draft's medicines. Please try again.");
+      return;
+    }
+    const offers = (Array.isArray(data) ? data : []) as Product[];
+    const loaded = Object.fromEntries(offers.map((offer) => [offer.id, offer]));
+    setProductCache((previous) => ({ ...previous, ...loaded }));
+    const [discountsResult, termsResult] = await Promise.all([
+      client.rpc("get_my_customer_discounts", { p_wholesaler_ids: [draft.wholesaler_id] }),
+      client.rpc("list_order_terms", { p_wholesaler_ids: [draft.wholesaler_id] }),
+    ]);
+    if (Array.isArray(discountsResult.data)) {
+      setDiscounts((previous) => ({
+        ...previous,
+        ...Object.fromEntries(
+          (
+            discountsResult.data as Array<{
+              wholesaler_id: string;
+              discount_type: string;
+              discount_percent?: number;
+              discount_amount?: number;
+              minimum_order_value: number;
+            }>
+          ).map((row) => [row.wholesaler_id, row]),
+        ),
+      }));
+    }
+    if (Array.isArray(termsResult.data)) {
+      setTerms((previous) => ({
+        ...previous,
+        ...Object.fromEntries(
+          (termsResult.data as OrderTerms[]).map((row) => [row.wholesaler_id, row]),
+        ),
+      }));
+    }
+    const { cart: nextCart, added } = mergeIntoCart(
+      cart,
+      draft.items.map((item) => ({
+        productId: item.product_id,
+        quantity: item.quantity,
+        stock: loaded[item.product_id]?.stock ?? 0,
+      })),
+    );
+    if (added === 0) {
+      toast.error(
+        `None of the medicines in order ${draft.source_order_number} can be ordered right now (out of stock or no longer listed).`,
+      );
+      return;
+    }
+    setCart(nextCart);
+    setRevisions({
+      ...revisions,
+      [draft.wholesaler_id]: {
+        orderId: draft.source_order_id,
+        orderNumber: draft.source_order_number,
+      },
+    });
+    setRevisionCategories((previous) => ({
+      ...previous,
+      ...Object.fromEntries(
+        draft.items
+          .filter((item) =>
+            ITEM_PURCHASE_CATEGORIES.includes(item.purchase_category as ItemPurchaseCategory),
+          )
+          .map((item) => [item.product_id, item.purchase_category as ItemPurchaseCategory]),
+      ),
+    }));
+    const short = draft.items.length - added;
+    toast.success(
+      `Order ${draft.source_order_number} is in your cart${short > 0 ? ` (${short} item${short === 1 ? "" : "s"} no longer available)` : ""}. Change it there, then place the order to send it again.`,
+    );
+  };
   const [draftReady, setDraftReady] = useState(false);
   const draftHydrated = useRef(false);
   const debouncedCart = useDebouncedValue(cart, 800);
@@ -980,6 +1108,8 @@ function PharmacyDashboardContent() {
             canPlaceOrders={canPlaceOrders}
             savedCarts={savedCarts}
             onResumeSavedCart={resumeSavedCart}
+            revisions={revisions}
+            presetCategories={revisionCategories}
           />
         }
       />
@@ -1121,6 +1251,12 @@ function PharmacyDashboardContent() {
             </TabsContent>
           )}
           <TabsContent value="orders">
+            <OrderDraftsPanel
+              drafts={orderDrafts.drafts}
+              canEdit={canOrder}
+              onOpen={openDraftInCart}
+              onDiscard={orderDrafts.discard}
+            />
             <OrdersView
               key={businessId}
               orders={orders.filter((order) => order.pharmacy_id === businessId)}
@@ -1132,6 +1268,8 @@ function PharmacyDashboardContent() {
               loadOrderDetail={loadOrderDetail}
               wholesalers={historySuppliers}
               onReorder={canOrder ? reorderFromOrder : undefined}
+              onRecall={canOrder ? orderDrafts.recall : undefined}
+              onEditCancelled={canOrder ? orderDrafts.draftFromCancelled : undefined}
               onRequestReturn={
                 canOrder ? (id, label) => setReturnOrder({ id, order_number: label }) : undefined
               }
@@ -1150,6 +1288,22 @@ function PharmacyDashboardContent() {
       </main>
     </div>
   );
+}
+
+/** The few untyped RPCs the draft loader calls (they are not in the generated database types). */
+type LooseRpcClient = {
+  rpc: (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+};
+
+/**
+ * An order the buyer may call back: not accepted yet and with no online payment made. The database checks this
+ * again (and also refuses quotation orders and payments still in progress), so this only hides the button.
+ */
+function canCallBack(order: OrderRow) {
+  return order.status === "pending" && order.payment_status === "unpaid";
 }
 
 /** Sends the customer to the provider's page to pay for an online order that is still unpaid. */
@@ -1192,6 +1346,8 @@ function CartSheet({
   canPlaceOrders,
   savedCarts,
   onResumeSavedCart,
+  revisions = {},
+  presetCategories = {},
 }: {
   cart: CartItem[];
   cartCount: number;
@@ -1222,11 +1378,19 @@ function CartSheet({
   canPlaceOrders: boolean;
   savedCarts: SavedCartsApi;
   onResumeSavedCart: (items: Array<{ productId: string; quantity: number }>, label: string) => void;
+  /** Wholesaler id -> the order being changed and sent again. */
+  revisions?: CartRevisions;
+  /** NHIS / cash classification carried over from a draft, used until the user picks another. */
+  presetCategories?: Record<string, ItemPurchaseCategory>;
 }) {
   const onlinePayments = useOnlinePayments();
   const [open, setOpen] = useState(false);
   const [settlementChoice, setSettlementChoice] = useState<Record<string, SettlementMethod>>({});
   const [itemCategories, setItemCategories] = useState<Record<string, ItemPurchaseCategory>>({});
+  useEffect(() => {
+    if (Object.keys(presetCategories).length === 0) return;
+    setItemCategories((previous) => ({ ...presetCategories, ...previous }));
+  }, [presetCategories]);
   const items = cart
     .map((c) => ({ p: productMap[c.productId], qty: c.quantity }))
     .filter((x) => x.p);
@@ -1380,6 +1544,11 @@ function CartSheet({
                   <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
                     <Package className="h-3.5 w-3.5" />
                     {group[0].p!.wholesaler?.name ?? "Wholesaler"}
+                    {revisions[wid] && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                        Replaces order {revisions[wid].orderNumber}
+                      </span>
+                    )}
                   </div>
                   <div className="space-y-2">
                     {group.map((it) => (
@@ -1980,6 +2149,8 @@ export function OrdersView({
   loadOrderDetail,
   wholesalers,
   onReorder,
+  onRecall,
+  onEditCancelled,
   onRequestReturn,
   canReclassify = false,
   canChangePayment = false,
@@ -1993,6 +2164,10 @@ export function OrdersView({
   canChangePayment?: boolean;
   onRequestReturn?: (orderId: string, orderLabel: string) => void;
   onReorder?: (orderId: string, orderLabel: string) => Promise<void>;
+  /** Calls back an order the wholesaler has not accepted, keeping it as a draft. */
+  onRecall?: (orderId: string, orderLabel: string) => Promise<boolean>;
+  /** Turns a cancelled order into a draft to change and send again. */
+  onEditCancelled?: (orderId: string, orderLabel: string) => Promise<boolean>;
   orders: OrderRow[];
   totalCount: number;
   loadOrders: (query?: OrderHistoryQuery) => Promise<void>;
@@ -2434,6 +2609,27 @@ export function OrdersView({
                     onClick={() => onRequestReturn(o.id, o.order_number)}
                   >
                     {o.return_eligible ? "Request return" : "Return unavailable"}
+                  </Button>
+                )}
+                {onRecall && canCallBack(o) && (
+                  <RecallOrderButton
+                    orderNumber={o.order_number}
+                    onConfirm={async () => {
+                      const recalled = await onRecall(o.id, o.order_number);
+                      if (recalled) setRetry((value) => value + 1);
+                      return recalled;
+                    }}
+                  />
+                )}
+                {onEditCancelled && o.status === "cancelled" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Edit and resend order ${o.order_number}`}
+                    onClick={() => void onEditCancelled(o.id, o.order_number)}
+                  >
+                    Edit and resend
                   </Button>
                 )}
                 {onReorder && (
