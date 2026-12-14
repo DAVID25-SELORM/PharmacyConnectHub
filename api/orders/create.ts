@@ -12,6 +12,8 @@ const VALID_SETTLEMENT_METHODS = new Set([
   "other",
 ]);
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type RequestItem = {
   productId: string;
   quantity: number;
@@ -47,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const pharmacyId = typeof req.body?.pharmacyId === "string" ? req.body.pharmacyId : "";
   const requestId = typeof req.body?.requestId === "string" ? req.body.requestId : "";
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+  if (!UUID_PATTERN.test(requestId)) {
     return res
       .status(400)
       .json({ error: "A valid checkout request ID is required. Refresh and try again." });
@@ -122,6 +124,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (error) {
     return res.status(400).json({ error: error.message || "Failed to place order" });
+  }
+
+  // A draft sent again (a called-back or cancelled order): link each new order to the order it replaces so the
+  // wholesaler sees what changed. The orders are already placed; a failure here must not fail the checkout.
+  const revisedOrderIds = Array.isArray(req.body?.revisedOrderIds)
+    ? (req.body.revisedOrderIds as unknown[])
+        .filter((id): id is string => typeof id === "string" && UUID_PATTERN.test(id))
+        .slice(0, 50)
+    : [];
+  if (revisedOrderIds.length > 0) {
+    const { error: linkError } = await admin.rpc("link_revised_orders", {
+      _caller_id: caller.id,
+      _pharmacy_id: pharmacyId,
+      _request_id: requestId,
+      _source_order_ids: revisedOrderIds,
+    });
+    if (linkError) console.error("link_revised_orders failed", linkError.message);
   }
 
   // Orders placed for online payment are not paid yet: tell the page which ones are waiting, so it can send the customer to pay.
