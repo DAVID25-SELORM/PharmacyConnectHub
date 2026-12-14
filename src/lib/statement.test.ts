@@ -56,6 +56,20 @@ describe("statement helpers", () => {
 
   it("describes each kind of statement line, including an agreed supply change", () => {
     expect(lineDescription({ kind: "order", order_number: "ORD-1" })).toBe("Order ORD-1");
+    expect(
+      lineDescription({
+        kind: "order",
+        order_number: "ORD-1000002",
+        invoice_number: "KMW-INV-000004",
+      }),
+    ).toBe("Invoice KMW-INV-000004 (order ORD-1000002)");
+    expect(
+      lineDescription({
+        kind: "payment",
+        order_number: "ORD-1000002",
+        invoice_number: "KMW-INV-000004",
+      }),
+    ).toBe("Payment received for KMW-INV-000004");
     expect(lineDescription({ kind: "payment", order_number: "ORD-1" })).toBe(
       "Payment received for ORD-1",
     );

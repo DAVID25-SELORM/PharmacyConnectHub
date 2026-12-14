@@ -1,4 +1,5 @@
 import { loadOrderRevisions, OrderRevisionNote, type OrderRevisionInfo } from "@/components/orders/OrderRevisionNote";
+import { loadInvoiceNumbers } from "@/lib/invoice-numbers";
 import { WorkspaceGate } from "@/components/WorkspaceGate";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -120,6 +121,8 @@ type Product = {
 type OrderRow = {
   id: string;
   order_number: string;
+  /** This wholesaler's invoice number, given on acceptance (absent for older orders). */
+  invoice_number?: string | null;
   status: OrderStatus;
   total_ghs: number;
   effective_total_ghs?: number | null;
@@ -237,7 +240,7 @@ function WholesalerDashboardContent() {
       .eq("wholesaler_id", business.id)
       .order("created_at", { ascending: false });
     const rows = (data as unknown as OrderRow[]) ?? [];
-    const [supply, revisions] = await Promise.all([
+    const [supply, revisions, invoiceNumbers] = await Promise.all([
       loadOrderSupply(rows.map((row) => row.id)),
       loadOrderRevisions(
         rows.map((row) => ({
@@ -249,8 +252,15 @@ function WholesalerDashboardContent() {
           })),
         })),
       ),
+      loadInvoiceNumbers(rows.map((row) => row.id)),
     ]);
-    setOrders(rows.map((row) => ({ ...withSupply(row, supply), revision: revisions[row.id] })));
+    setOrders(
+      rows.map((row) => ({
+        ...withSupply(row, supply),
+        invoice_number: invoiceNumbers[row.id] ?? null,
+        revision: revisions[row.id],
+      })),
+    );
   });
 
   useEffect(() => {
@@ -627,7 +637,7 @@ function OrdersInbox({
     const normalized = query.trim().toLowerCase();
     return orders
       .filter((o) => statusFilter === "all" || o.status === statusFilter)
-      .filter((o) => !normalized || `${o.order_number} ${o.pharmacy?.name ?? ""} ${o.pharmacy?.city ?? ""} ${o.order_items.map((i) => i.product_name).join(" ")}`.toLowerCase().includes(normalized))
+      .filter((o) => !normalized || `${o.order_number} ${o.invoice_number ?? ""} ${o.pharmacy?.name ?? ""} ${o.pharmacy?.city ?? ""} ${o.order_items.map((i) => i.product_name).join(" ")}`.toLowerCase().includes(normalized))
       .sort((a, b) => {
         if (sort === "highest") return shownTotal(b) - shownTotal(a);
         if (sort === "lowest") return shownTotal(a) - shownTotal(b);
@@ -740,6 +750,11 @@ function OrdersInbox({
                     className="h-4 w-4"
                   />
                   <span className="font-display text-lg font-bold">{o.order_number}</span>
+                  {o.invoice_number && (
+                    <span className="text-sm text-muted-foreground" data-testid="invoice-number">
+                      Invoice {o.invoice_number}
+                    </span>
+                  )}
                   <StatusBadge status={o.status} />
                   <PaymentBadge method={o.payment_method} status={o.payment_status} cancelled={o.status === "cancelled"} />
                 </div>

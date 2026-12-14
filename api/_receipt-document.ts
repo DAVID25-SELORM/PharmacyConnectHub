@@ -22,6 +22,12 @@ export function receiptDocumentModel(order: OrderReceiptPayload): BusinessDocume
       ),
     },
     metadata: [
+      ...(order.invoiceNumber
+        ? [
+            ["Invoice", order.invoiceNumber] as [string, string],
+            ["Order", order.orderNumber] as [string, string],
+          ]
+        : []),
       ["Payment date", date(order.paidAt)],
       ["Payment method", order.paymentMethod === "cod" ? "Cash on delivery" : "Paystack"],
       ["Delivered", date(order.deliveredAt)],

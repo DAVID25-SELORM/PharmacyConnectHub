@@ -29,6 +29,8 @@ export type OrderReceiptPayload = {
   orderId: string;
   collectionId?: string;
   orderNumber: string;
+  /** The wholesaler's invoice number for the order, when it has one. */
+  invoiceNumber?: string | null;
   totalGhs: number;
   /** Delivery fee included in totalGhs, when the wholesaler charged one. */
   deliveryFeeGhs?: number;
@@ -271,4 +273,27 @@ export async function sendOrderReceiptEmail(
   }
 
   return { ok: true };
+}
+
+/**
+ * The order's invoice number, read on its own and ignored on any error so a receipt never fails
+ * because of it (for example before the invoice-numbering database change is applied).
+ */
+export async function readInvoiceNumber(
+  admin: { from: (table: string) => any }, // eslint-disable-line @typescript-eslint/no-explicit-any
+  orderId: string,
+): Promise<string | null> {
+  try {
+    const { data, error } = await admin
+      .from("orders")
+      .select("invoice_number")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return typeof data.invoice_number === "string" && data.invoice_number
+      ? data.invoice_number
+      : null;
+  } catch {
+    return null;
+  }
 }

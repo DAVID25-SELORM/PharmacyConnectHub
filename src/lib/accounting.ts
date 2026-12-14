@@ -88,6 +88,8 @@ export function paymentMethodLabel(method: string): string {
 export type InvoiceRow = {
   order_id: string;
   order_number: string;
+  /** The wholesaler's invoice number, added after loading (absent for older orders). */
+  invoice_number?: string | null;
   counterparty_id: string;
   counterparty_name: string;
   invoice_date: string;
@@ -281,7 +283,7 @@ export function invoiceExportSheet(rows: InvoiceRow[], side: AccountingSide): Ex
     ],
     rows: rows.map((row) => [
       row.counterparty_name,
-      row.order_number,
+      row.invoice_number || row.order_number,
       row.invoice_date,
       row.due_date ?? "On delivery",
       num(row.invoice_ghs),

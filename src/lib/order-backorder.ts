@@ -208,6 +208,8 @@ export function shipmentPrintable(order: PrintableOrder, shipment: Shipment): Pr
   return {
     ...order,
     order_number: `${order.order_number}-B${shipment.sequence}`,
+    // A shipment's invoice is a part of the order's invoice, numbered under it.
+    invoice_number: order.invoice_number ? `${order.invoice_number}-B${shipment.sequence}` : null,
     created_at: shipment.created_at,
     total_ghs: shipment.amount,
     effective_total_ghs: null,

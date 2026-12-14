@@ -194,5 +194,9 @@ describe("wording and printing", () => {
     expect(printable.delivery_fee_ghs).toBe(0);
     expect(printable.order_items.map((item) => item.quantity)).toEqual([2, 3]);
     expect(printable.credit_due_date).toBe("2026-11-10");
+    expect(printable.invoice_number).toBeNull();
+    expect(
+      shipmentPrintable({ ...order, invoice_number: "KMW-INV-000007" }, shipment).invoice_number,
+    ).toBe("KMW-INV-000007-B2");
   });
 });

@@ -159,19 +159,27 @@ export function paymentTermsLine(
 }
 
 /** An invoice is issued for an order that stands; a cancelled order has none. */
+/** An invoice exists once the wholesaler has accepted the order, and not for a cancelled one. */
 export function canPrintInvoice(order: Pick<DocumentOrder, "status">): boolean {
-  return order.status !== "cancelled";
+  return order.status !== "cancelled" && order.status !== "pending";
+}
+
+/**
+ * The number printed as "Invoice no.": the wholesaler's own invoice number, given on acceptance.
+ * Orders accepted before per-wholesaler numbering have none and keep using their order number.
+ */
+export function invoiceReference(order: {
+  order_number: string;
+  invoice_number?: string | null;
+}): string {
+  return order.invoice_number || order.order_number;
 }
 
 /** Address lines for a party block, skipping anything missing. */
 export function partyLines(party: PartyDetails | null | undefined): string[] {
   if (!party) return [];
   const place = [party.city, party.region].filter((part) => part && part.trim()).join(", ");
-  return [
-    party.address ?? "",
-    place,
-    party.phone ? `Tel: ${party.phone}` : "",
-  ]
+  return [party.address ?? "", place, party.phone ? `Tel: ${party.phone}` : ""]
     .map((line) => line.trim())
     .filter(Boolean);
 }
