@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { WorkspaceGate } from "@/components/WorkspaceGate";
 import { DashboardHeader } from "@/components/DashboardShell";
 import { DocumentBrandingSettings } from "@/components/documents/DocumentBrandingSettings";
+import { InvoiceCodeSettings } from "@/components/documents/InvoiceCodeSettings";
 import { useSession } from "@/hooks/use-session";
 import { businessKindLabel } from "@/lib/business-kind";
 
@@ -39,6 +40,9 @@ function Settings() {
             Document presentation does not replace your registered business details.
           </p>
         </section>
+        {business.type === "wholesaler" && (
+          <InvoiceCodeSettings key={`invoice-${business.id}`} businessId={business.id} />
+        )}
         {manage ? (
           <DocumentBrandingSettings
             key={business.id}

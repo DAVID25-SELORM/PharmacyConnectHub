@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { loadInvoiceNumbers, withInvoiceNumbers } from "@/lib/invoice-numbers";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Download, Search, ShieldAlert, X } from "lucide-react";
 import { toast } from "sonner";
@@ -146,6 +147,10 @@ export function AccountingPage({ side }: { side: AccountingSide }) {
           setInvoices(rows);
           setInvoiceTotal(rows.length > 0 ? Number(rows[0].total_count) : 0);
           remember(rows);
+          void loadInvoiceNumbers(rows.map((row) => row.order_id)).then((numbers) => {
+            if (cancelled || Object.keys(numbers).length === 0) return;
+            setInvoices(withInvoiceNumbers(rows, numbers, (row) => row.order_id));
+          });
         },
       );
     return () => {
@@ -248,7 +253,12 @@ export function AccountingPage({ side }: { side: AccountingSide }) {
           invoiceRegisterArgs(businessId, effectiveFilters, { limit: EXPORT_ROW_LIMIT, offset: 0 }),
         );
         if (error) throw error;
-        const rows = (data ?? []) as InvoiceRow[];
+        const loaded = (data ?? []) as InvoiceRow[];
+        const rows = withInvoiceNumbers(
+          loaded,
+          await loadInvoiceNumbers(loaded.map((row) => row.order_id)),
+          (row) => row.order_id,
+        );
         sheets = [invoiceExportSheet(rows, side)];
         if (format !== "csv") sheets.push(agingExportSheet(summary ?? []));
         filenamePrefix = side === "wholesaler" ? "accounts-receivable" : "accounts-payable";
@@ -761,7 +771,12 @@ function InvoiceTable({ rows, side }: { rows: InvoiceRow[]; side: AccountingSide
             {rows.map((row) => (
               <tr key={row.order_id}>
                 <td className="p-3 font-medium">{row.counterparty_name}</td>
-                <td className="p-3">{row.order_number}</td>
+                <td className="p-3">
+                  {row.invoice_number || row.order_number}
+                  {row.invoice_number && (
+                    <div className="text-xs text-muted-foreground">{row.order_number}</div>
+                  )}
+                </td>
                 <td className="p-3 whitespace-nowrap">{formatReportDate(row.invoice_date)}</td>
                 <td className="p-3 whitespace-nowrap">
                   {row.due_date ? formatReportDate(row.due_date) : "On delivery"}
@@ -787,7 +802,7 @@ function InvoiceTable({ rows, side }: { rows: InvoiceRow[]; side: AccountingSide
                 <div>
                   <div className="font-medium">{row.counterparty_name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {row.order_number} · {formatReportDate(row.invoice_date)}
+                    {row.invoice_number || row.order_number} · {formatReportDate(row.invoice_date)}
                   </div>
                 </div>
                 <span className="text-xs font-medium">{invoiceStatusLabel(row.status)}</span>
