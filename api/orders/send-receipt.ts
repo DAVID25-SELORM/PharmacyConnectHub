@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import { processCashPortion } from "../_cash-portions.js";
-import { sendOrderReceiptEmail } from "../_order-receipts.js";
+import { readInvoiceNumber, sendOrderReceiptEmail } from "../_order-receipts.js";
 import { receiptFigures, type ReceiptSupply } from "../_order-supply.js";
 
 type OrderStatus = "pending" | "accepted" | "packed" | "dispatched" | "delivered" | "cancelled";
@@ -188,6 +188,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     order: {
       orderId: order.id,
       orderNumber: order.order_number,
+      invoiceNumber: await readInvoiceNumber(admin, order.id),
       totalGhs: figures.totalGhs,
       deliveryFeeGhs: figures.deliveryFeeGhs,
       deliveredAt: order.delivered_at,

@@ -69,6 +69,7 @@ import { OtcOrderingNotice } from "@/components/OtcOrderingNotice";
 import { StatusBadge, PaymentBadge, OrderTimeline } from "@/components/order-status";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { OrderPrintActions } from "@/components/order-print";
+import { loadInvoiceNumbers } from "@/lib/invoice-numbers";
 import { OrderActivityTimeline } from "@/components/orders/OrderActivityTimeline";
 import { linkedOrderId } from "@/lib/notifications";
 import { SupplyChangePanel } from "@/components/orders/SupplyChangePanel";
@@ -218,6 +219,8 @@ type OrderRow = {
   return_deadline?: string;
   id: string;
   order_number: string;
+  /** The wholesaler's invoice number, given on acceptance (absent for older orders). */
+  invoice_number?: string | null;
   status:
     | "pending"
     | "accepted"
@@ -558,7 +561,14 @@ function PharmacyDashboardContent() {
         toast.error("We couldn't load your orders. Please try again.");
         return;
       }
-      const rows = Array.isArray(data?.orders) ? data.orders : [];
+      let rows: Array<Record<string, unknown>> = Array.isArray(data?.orders) ? data.orders : [];
+      // The order list returns invoice numbers once the database change is applied; before that
+      // (or if its patch was skipped) read them separately.
+      if (rows.length > 0 && !rows.some((row) => "invoice_number" in row)) {
+        const numbers = await loadInvoiceNumbers(rows.map((row) => String(row.id)));
+        if (currentBusiness.current !== businessId) return;
+        rows = rows.map((row) => ({ ...row, invoice_number: numbers[String(row.id)] ?? null }));
+      }
       setTotalOrderCount(Number(data?.total_count ?? 0));
       setWorkspaceTotal(Number(data?.workspace_total ?? 0));
       setOrderCounts(data?.counts ?? { active: 0, awaiting: 0, transit: 0, delivered: 0 });
@@ -2539,6 +2549,11 @@ export function OrdersView({
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-display text-lg font-bold">{o.order_number}</span>
+                    {o.invoice_number && (
+                      <span className="text-sm text-muted-foreground" data-testid="invoice-number">
+                        Invoice {o.invoice_number}
+                      </span>
+                    )}
                     <StatusBadge status={o.status} />
                     <Badge variant="outline">
                       {settlementSummary(effectiveSettlementMethod(o), o.payment_status)}

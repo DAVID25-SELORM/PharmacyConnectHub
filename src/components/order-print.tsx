@@ -15,6 +15,7 @@ import { formatGHS } from "@/lib/format";
 import {
   canPrintInvoice,
   documentTotals,
+  invoiceReference,
   isAmended,
   lineAmount,
   lineDiscount,
@@ -37,6 +38,8 @@ export type OrderPrintMode = "pharmacy" | "pick-pack" | "delivery" | "invoice";
 export type PrintableOrder = {
   id?: string;
   order_number: string;
+  /** The wholesaler's invoice number, given on acceptance. Absent for older orders. */
+  invoice_number?: string | null;
   created_at: string;
   total_ghs: number;
   amount_paid_ghs?: number | null;
@@ -86,6 +89,11 @@ export type PrintableOrder = {
     } | null;
   }>;
 };
+
+/** Invoices carry the invoice number; every other document carries the order number. */
+function documentReference(order: PrintableOrder, mode: OrderPrintMode): string {
+  return mode === "invoice" ? invoiceReference(order) : order.order_number;
+}
 
 const modeLabels: Record<OrderPrintMode, string> = {
   pharmacy: "Pharmacy Order Copy",
@@ -147,7 +155,6 @@ export function OrderPrintActions({
     if (!mode || !ready || exporting || mode === "pick-pack") return;
     setExporting(true);
     try {
-
       const model = orderDocumentModel(printable, mode);
       const branding = model.issuer?.branding;
       const url = branding?.logo_path
@@ -187,7 +194,7 @@ export function OrderPrintActions({
       return;
     }
     const previousTitle = document.title;
-    document.title = `${modeLabels[mode]} - ${order.order_number}`;
+    document.title = `${modeLabels[mode]} - ${documentReference(order, mode)}`;
     window.print();
     window.setTimeout(() => {
       document.title = previousTitle;
@@ -220,13 +227,13 @@ export function OrderPrintActions({
           <DialogContent className="max-h-[94dvh] max-w-5xl overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
-                {modeLabels[mode]} · {order.order_number}
+                {modeLabels[mode]} · {documentReference(order, mode)}
               </DialogTitle>
               <DialogDescription>
                 {mode === "pick-pack"
                   ? "Select A4 portrait and turn off browser headers and footers."
-                  : "Print opens the A4 PDF. Use its printer button, or download it and print at actual size."}
-                {" "}Printing does not confirm payment.
+                  : "Print opens the A4 PDF. Use its printer button, or download it and print at actual size."}{" "}
+                Printing does not confirm payment.
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-wrap justify-end gap-2 print:hidden">
@@ -272,7 +279,10 @@ export function OrderPrintActions({
                     </p>
                     <a
                       href={pdfPreview.url}
-                      download={documentFileName(modeLabels[mode!], order.order_number)}
+                      download={documentFileName(
+                        modeLabels[mode!],
+                        documentReference(order, mode!),
+                      )}
                       className="inline-block my-2 underline"
                     >
                       Download this PDF to print
@@ -339,7 +349,8 @@ export function PrintableOrderDocument({
             business={mode === "pharmacy" ? order.pharmacy : order.wholesaler}
           />
           <div className="text-right text-xs">
-            {mode === "invoice" ? "Invoice no." : "Order reference"}: <b>{order.order_number}</b>
+            {mode === "invoice" ? "Invoice no." : "Order reference"}:{" "}
+            <b>{documentReference(order, mode)}</b>
             <br />
             Issued: <b>{formatReportDate(order.created_at)}</b>
           </div>
@@ -353,8 +364,13 @@ export function PrintableOrderDocument({
             </div>
             <div className="mt-3 grid grid-cols-2 gap-1 text-sm">
               <span>
-                Invoice no.: <b>{order.order_number}</b>
+                Invoice no.: <b>{invoiceReference(order)}</b>
               </span>
+              {order.invoice_number && (
+                <span>
+                  Order reference: <b>{order.order_number}</b>
+                </span>
+              )}
               <span>
                 Invoice date: <b>{formatReportDate(order.created_at)}</b>
               </span>

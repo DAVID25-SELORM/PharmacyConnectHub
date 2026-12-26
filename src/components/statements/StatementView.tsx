@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
+import { loadInvoiceNumbers, withInvoiceNumbers } from "@/lib/invoice-numbers";
 import { downloadCsv, formatGHSCell, formatReportDate } from "@/lib/reports";
 import {
   lineDescription,
@@ -58,7 +59,13 @@ export function StatementView({
       setError(true);
       setStatement(null);
     } else {
-      setStatement(data as Statement);
+      const loaded = data as Statement;
+      const lines = Array.isArray(loaded.lines) ? loaded.lines : [];
+      const numbers = await loadInvoiceNumbers(lines.map((line) => line.order_id));
+      setStatement({
+        ...loaded,
+        lines: withInvoiceNumbers(lines, numbers, (line) => line.order_id),
+      });
     }
     setLoading(false);
   }, [wholesalerId, pharmacyId, applied]);

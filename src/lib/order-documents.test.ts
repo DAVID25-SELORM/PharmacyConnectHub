@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canPrintInvoice,
+  invoiceReference,
   documentTotals,
   isAmended,
   lineAmount,
@@ -226,10 +227,25 @@ describe("paymentTermsLine", () => {
 });
 
 describe("invoice availability", () => {
-  it("is issued for any order that stands, not a cancelled one", () => {
-    expect(canPrintInvoice({ status: "pending" })).toBe(true);
+  it("is issued once the wholesaler accepts, and not for a cancelled order", () => {
+    expect(canPrintInvoice({ status: "pending" })).toBe(false);
+    expect(canPrintInvoice({ status: "accepted" })).toBe(true);
     expect(canPrintInvoice({ status: "delivered" })).toBe(true);
     expect(canPrintInvoice({ status: "cancelled" })).toBe(false);
+  });
+});
+
+describe("invoiceReference", () => {
+  it("uses the wholesaler's invoice number when there is one", () => {
+    expect(
+      invoiceReference({ order_number: "ORD-1000004", invoice_number: "ABC-INV-000012" }),
+    ).toBe("ABC-INV-000012");
+  });
+  it("falls back to the order number for orders accepted before invoice numbering", () => {
+    expect(invoiceReference({ order_number: "ORD-482913", invoice_number: null })).toBe(
+      "ORD-482913",
+    );
+    expect(invoiceReference({ order_number: "ORD-482913" })).toBe("ORD-482913");
   });
 });
 

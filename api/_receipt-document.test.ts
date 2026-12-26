@@ -33,6 +33,38 @@ it("escapes receipt markup and uses historical issuer and authoritative amount",
   expect(html).toContain("Historical address");
   expect(model.summary).toContainEqual(["Amount received (GHS)", "25.00"]);
 });
+it("names the invoice the payment is for, when the order has one", () => {
+  expect(receiptDocumentModel(order).metadata.map(([label]) => label)).not.toContain("Invoice");
+  const model = receiptDocumentModel({ ...order, invoiceNumber: "SUP-INV-000003" });
+  expect(model.metadata).toContainEqual(["Invoice", "SUP-INV-000003"]);
+  expect(model.metadata).toContainEqual(["Order", "REC-001"]);
+});
+it("reads the invoice number without failing the receipt", async () => {
+  const { readInvoiceNumber } = await import("./_order-receipts");
+  const query = (result: unknown) => ({
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => result }) }) }),
+  });
+  expect(await readInvoiceNumber(query({ data: { invoice_number: "SUP-INV-000003" } }), "o")).toBe(
+    "SUP-INV-000003",
+  );
+  expect(await readInvoiceNumber(query({ data: { invoice_number: null } }), "o")).toBeNull();
+  expect(
+    await readInvoiceNumber(
+      query({ data: null, error: { message: "column does not exist" } }),
+      "o",
+    ),
+  ).toBeNull();
+  expect(
+    await readInvoiceNumber(
+      {
+        from: () => {
+          throw new Error("offline");
+        },
+      },
+      "o",
+    ),
+  ).toBeNull();
+});
 it("attaches a readable A4 receipt PDF to the mocked mail request without sending mail", async () => {
   vi.stubEnv("RESEND_API_KEY", "test");
   vi.stubEnv("RECEIPT_FROM_EMAIL", "test@example.invalid");

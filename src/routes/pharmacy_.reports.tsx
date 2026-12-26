@@ -15,6 +15,7 @@ import { useKeysetPager, type KeysetCursor } from "@/hooks/use-keyset-pager";
 import { useReportRange } from "@/hooks/use-report-range";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
+import { loadInvoiceNumbers, withInvoiceNumbers } from "@/lib/invoice-numbers";
 import {
   exportReportPayload,
   formatGHSCell,
@@ -50,6 +51,8 @@ type Overview = {
 type OrderRow = {
   id: string;
   order_number: string;
+  /** The wholesaler's invoice number, added after loading (absent for older orders). */
+  invoice_number?: string | null;
   created_at: string;
   wholesaler_id: string;
   wholesaler_name: string;
@@ -304,7 +307,8 @@ function OrdersTab({
         p_limit: limit,
       });
       if (error) throw error;
-      return (data ?? []) as OrderRow[];
+      const rows = (data ?? []) as OrderRow[];
+      return withInvoiceNumbers(rows, await loadInvoiceNumbers(rows.map((r) => r.id)), (r) => r.id);
     },
     key,
     50,
@@ -315,6 +319,7 @@ function OrdersTab({
       filenamePrefix: "pharmacy-orders",
       headers: [
         "Order",
+        "Invoice",
         "Date",
         "Supplier",
         "Items",
@@ -327,6 +332,7 @@ function OrdersTab({
       ],
       rows: pager.rows.map((r) => [
         r.order_number,
+        r.invoice_number ?? "",
         r.created_at,
         r.wholesaler_name,
         r.item_count,
@@ -342,6 +348,7 @@ function OrdersTab({
 
   const columns: ReportColumn<OrderRow>[] = [
     { key: "order", header: "Order", render: (r) => r.order_number },
+    { key: "invoice", header: "Invoice", render: (r) => r.invoice_number ?? "" },
     { key: "supplier", header: "Supplier", render: (r) => r.wholesaler_name },
     { key: "date", header: "Date", render: (r) => formatReportDate(r.created_at) },
     {

@@ -1,6 +1,7 @@
 import type { PrintableOrder, OrderPrintMode } from "@/components/order-print";
 import {
   documentTotals,
+  invoiceReference,
   lineAmount,
   suppliedQuantity,
   paymentTermsLine,
@@ -41,7 +42,7 @@ export function orderDocumentModel(
         : mode === "pharmacy"
           ? "Pharmacy order copy"
           : "Delivery note",
-    reference: order.order_number,
+    reference: mode === "invoice" ? invoiceReference(order) : order.order_number,
     issuer,
     recipient: {
       label: mode === "invoice" ? "Bill to" : mode === "pharmacy" ? "Supplier" : "Deliver to",
@@ -49,6 +50,9 @@ export function orderDocumentModel(
       lines: partyLines(recipient),
     },
     metadata: [
+      ...(mode === "invoice" && order.invoice_number
+        ? [["Order reference", order.order_number] as [string, string]]
+        : []),
       ["Issued", formatReportDate(order.created_at)],
       ...(priced
         ? [["Payment terms", paymentTermsLine(order, formatReportDate)] as [string, string]]
